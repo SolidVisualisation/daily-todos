@@ -456,7 +456,9 @@ function kbd(){const go=()=>{const a=document.activeElement;if(isField(a))a.blur
 const away=e=>{if(isField(document.activeElement)&&!isField(e.target)&&!e.target.closest?.('#addF'))kbd()};
 addEventListener('touchmove',away,{passive:true});addEventListener('touchend',away,{passive:true});
 $('find').addEventListener('keydown',e=>{if(e.key==='Enter')kbd()});
-$('addF').onsubmit=e=>{e.preventDefault();if(touch.matches)kbd();if(mic?.live)return micEnd();audio();const v=$('addI').value.trim();if(!v)return;add(v);$('addI').value='';flashMsg='';render();if(isW)$('list').lastChild?.scrollIntoView({block:'nearest'})};
+/* + with an empty field opens the keyboard, or closes it if it was open */
+let hadKbd=false;$('addB').addEventListener('pointerdown',()=>hadKbd=document.activeElement===$('addI'));
+$('addF').onsubmit=e=>{e.preventDefault();if(touch.matches&&($('addI').value.trim()||hadKbd||document.activeElement===$('addI')||mic))kbd();if(mic?.live)return micEnd('',true,false,400);audio();const v=$('addI').value.trim();if(!v){if(touch.matches&&!hadKbd)$('addI').focus();return}add(v);$('addI').value='';flashMsg='';render();if(isW)$('list').lastChild?.scrollIntoView({block:'nearest'})};
 function edit(id){
   const e=rows.get(id),t=items[id],x=e.querySelector('.tx'),i=document.createElement('input');editing=id;i.value=t.text;i.maxLength=300;i.enterKeyHint='done';i.setAttribute('aria-label','Edit todo');x.hidden=true;x.after(i);i.focus();
   let fin=false;const end=k=>{if(fin)return;fin=true;const v=i.value.trim();editing=null;i.blur();i.remove();x.hidden=false;if(k&&v&&v!==t.text&&items[id])put(t,{text:v,icon:t.icon===guess(t.text)?guess(v):t.icon});render()};
@@ -663,9 +665,9 @@ function commit(text){
 const micText=m=>(m.heard+(m.part?' '+m.part.trim():'')).trim();
 function micArm(ms,f){clearTimeout(mic.timer);mic.timer=setTimeout(f,ms)}
 /* the button lets go at once; the last words get a moment to arrive */
-async function micEnd(why='',keep=true,stopped=false){
+async function micEnd(why='',keep=true,stopped=false,wait=LIMIT.stop){
   const m=mic;if(!m?.live)return;m.live=false;clearTimeout(m.timer);micSet(false);
-  if(!stopped)await Promise.race([Promise.resolve().then(()=>dic?.stop()).catch(()=>{}),new Promise(r=>setTimeout(r,LIMIT.stop))]);
+  if(!stopped)await Promise.race([Promise.resolve().then(()=>dic?.stop()).catch(()=>{}),new Promise(r=>setTimeout(r,wait))]);
   if(mic===m)mic=null;const t=micText(m);
   if(keep&&t&&t!==m.base)commit(t);else if(keep&&m.base)$('addI').value=m.base;
   if(why)micSay(why);

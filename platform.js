@@ -64,9 +64,11 @@ function dictation() {
       else if (reason === 'ended') { reason = 'unheard'; if (TOUCH && ++misses > 1) keyboard = true; }
       if (TOUCH && reason === 'unavailable') { keyboard = true; reason = 'keyboard'; }
       sounds.forEach(a => a.resume().catch(() => {}));
-      onS({ state: 'idle', reason }); done();
+      if (!s.replaced) onS({ state: 'idle', reason });
+      done();
     };
     const wrapUp = () => { try { r.stop(); } catch {} wait(1200, finish); };
+    s.replace = () => { s.drop = s.replaced = true; reason = 'stopped'; finish(); };
     s.stop = () => { reason = 'stopped'; wrapUp(); };
     const cap = setTimeout(wrapUp, 60000);
     r.lang = navigator.language; r.continuous = !TOUCH; r.interimResults = true;
@@ -93,7 +95,7 @@ function dictation() {
   document.addEventListener('input', e => { if (e.target.id === 'addI' && cur) cur.drop = true; }, true);
   return {
     onState: f => onS = f, onPartial: f => onP = f, onFinal: f => onF = f,
-    async start() { if (keyboard) useKeyboard(); else if (!cur) listen(); },
+    async start() { if (keyboard) useKeyboard(); else { cur?.replace(); listen(); } },
     async stop() { const s = cur; if (s) { s.stop(); await s.ended; } },
   };
 }

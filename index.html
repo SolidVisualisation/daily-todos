@@ -169,8 +169,27 @@ input[type=range]{accent-color:var(--blue);height:44px;width:100%}
 .day li{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--ink)}
 .day li span{flex:1;overflow-wrap:anywhere}.day li svg{width:17px;height:17px;color:var(--green)}
 .day li.no,.day li.no svg{color:var(--dim)}
+/* stats */
+.seg{display:grid;grid-template-columns:repeat(4,1fr);background:linear-gradient(90deg,#0b4a80,#083559)}
+.seg button{height:46px;color:#a9cde0}.seg button:hover{color:#fff}.seg [aria-pressed=true]{background:#1c74bd;color:#fff}
+.ph{display:flex;align-items:center;margin:20px 0 6px;text-align:center}.ph div{flex:1}.ph button{width:44px;height:44px;display:grid;place-items:center}
+.ph button:hover{background:var(--band)}#stB button:disabled{cursor:default}.ph button:disabled{color:#38565c;background:none}
+.ph b{display:block;font:400 22px/1.2 var(--title)}.ph span{color:var(--dim);font-size:14px}
+.tot{display:flex;align-items:baseline;gap:8px;margin:0;padding:8px 0 12px;border-block:1px solid var(--line)}.tot b{font:300 46px/1 var(--title);text-shadow:var(--glow)}.tot span{margin-left:auto;color:var(--dim);font-size:14px;text-align:right}
+.cols{display:flex;height:176px;border-bottom:0}
+.cols button{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;padding:0 1px;position:relative}
+.cols em{font-style:normal;font-size:13px;line-height:20px;height:20px}
+.cols i{display:block;width:100%;max-width:24px;background:#2fbf80;border-radius:4px 4px 0 0;flex:none;transition:background .2s}
+.cols button::before{content:"";position:absolute;left:0;right:0;bottom:24px;height:1px;background:var(--line)}
+.cols span{height:24px;flex:none;font-size:13px;line-height:26px;color:var(--dim);white-space:nowrap}.cols.month span{width:0;display:flex;justify-content:center}
+.cols button:hover:not(:disabled) i{background:#8dffc9}.cols button:hover:not(:disabled) span{color:#fff}
+.cols button:disabled span{color:#4d6b70}
+.cb button{display:grid;grid-template-columns:22px 1fr auto 46px;gap:4px 12px;align-items:center;width:100%;padding:10px 4px;text-align:left;border-bottom:1px solid #162a2e;transition:opacity .2s}
+.cb button:hover:not(:disabled),.cb [aria-pressed=true]{background:linear-gradient(90deg,rgba(20,90,150,.4),rgba(20,90,150,.06))}.cb .off{opacity:.55}
+.cb svg{filter:drop-shadow(0 0 5px rgba(140,240,240,.6))}.cb b{font:400 20px/1 var(--title)}.cb small{color:var(--dim);font-size:14px;text-align:right}
+.cb u{grid-column:2/-1;height:6px;background:#0c2420;text-decoration:none}.cb u i{display:block;height:100%;background:#2fbf80;border-radius:0 4px 4px 0}
 .wonly{display:none}
-@media(max-width:720px){.app{display:block;padding-top:16px}header{flex-wrap:wrap;gap:0 8px}h1{flex-basis:100%}.tabs{flex:1 0 auto;margin-left:-13px}
+@media(max-width:720px){.vs aside,.vs .rem{display:none}.tabs button{padding:0 10px}.tabs{gap:0!important}.app{display:block;padding-top:16px}header{flex-wrap:wrap;gap:0 8px}h1{flex-basis:100%}.tabs{flex:1 0 auto;margin-left:-10px}
 aside{margin-bottom:24px}.stat{grid-template-columns:minmax(0,150px) 1fr;column-gap:20px;align-items:center}.dw{grid-column:1;grid-row:1/3}.cnt{text-align:left}#msg{margin-top:4px}
 .dg svg{height:42px;width:25px}.dg{gap:5px}.rem{margin-top:30px}.beam{width:100%}#pick.icons{grid-template-columns:repeat(4,44px)}}
 /* widget */
@@ -207,7 +226,7 @@ aside{margin-bottom:24px}.stat{grid-template-columns:minmax(0,150px) 1fr;column-
 <canvas id="gym" aria-hidden="true"></canvas>
 <header>
   <h1 id="h1">Today</h1>
-  <nav class="tabs"><button id="tToday" aria-pressed="true">Today</button><button id="tPast" aria-pressed="false">Past days</button></nav>
+  <nav class="tabs"><button id="tToday" aria-pressed="true">Today</button><button id="tPast" aria-pressed="false">Past days</button><button id="tStats" aria-pressed="false">Stats</button></nav>
   <button class="ghost fonly" id="toW" title="Shrink to a small widget"></button>
   <button class="ghost fonly" id="install" hidden>Install</button>
   <button class="wonly" id="wBell" role="switch" aria-label="Active reminder" title="Active reminder"></button>
@@ -228,6 +247,10 @@ aside{margin-bottom:24px}.stat{grid-template-columns:minmax(0,150px) 1fr;column-
     <div id="later"></div>
   </section>
   <section id="past" hidden><input class="find" id="find" type="search" enterkeyhint="search" placeholder="Search past todos" aria-label="Search past todos"><div id="days"></div><button class="link" id="more" hidden>Show older days</button></section>
+  <section id="stats" hidden>
+    <div class="seg cor" id="stR" role="group" aria-label="Period"><button data-r="day">Day</button><button data-r="week">Week</button><button data-r="month">Month</button><button data-r="year">Year</button></div>
+    <div id="stB"></div>
+  </section>
   <p class="note" id="sync" hidden></p>
 </main>
 <section class="rem" id="rem">
@@ -306,7 +329,7 @@ async function connect(){
 const local=()=>note('Saving on this device only.');
 setInterval(()=>Object.keys(pend).forEach(flush),20000);
 
-const all=()=>Object.values(items);
+const every=()=>Object.values(items),all=()=>every().filter(t=>!t.gone);
 // first: the day it was added. gaps: [from, until) stretches it was pushed past, so past days keep their score.
 const gaps=t=>Array.isArray(t.gaps)?t.gaps.filter(g=>typeof g==='string').map(g=>g.split('/')):[];
 const on=(k)=>all().filter(t=>k>=(t.first||t.day)&&(k<day||t.day<=k)&&!gaps(t).some(([a,b])=>k>=a&&k<b)&&(!t.done||t.doneDay>=k));
@@ -406,12 +429,52 @@ function history(){
   $('more').hidden=map.length<=wide;return map;
 }
 function render(){
-  const s=stat();if(!editing)list(s.ts);if(view==='past')history();
-  $('h1').textContent=isW?nice(day,{weekday:'short',day:'numeric',month:'short'}):view==='past'?'Past days':nice(day);
-  $('today').hidden=view!=='today';$('past').hidden=view!=='past';
-  $('tToday').setAttribute('aria-pressed',view==='today');$('tPast').setAttribute('aria-pressed',view==='past');
+  const s=stat();if(!editing)list(s.ts);if(view==='past')history();if(view==='stats')stats();
+  $('h1').textContent=isW?nice(day,{weekday:'short',day:'numeric',month:'short'}):view==='past'?'Past days':view==='stats'?'Stats':nice(day);
+  $('today').hidden=view!=='today';$('past').hidden=view!=='past';$('stats').hidden=view!=='stats';document.body.classList.toggle('vs',view==='stats');
+  $('tToday').setAttribute('aria-pressed',view==='today');$('tPast').setAttribute('aria-pressed',view==='past');$('tStats').setAttribute('aria-pressed',view==='stats');
   reminderUI(s);if(!$('ask').hidden)askUI(s);
 }
+
+/* ---------- stats: what got done, by category, for a day, week, month or year ---------- */
+let stR=ls.get('range','week'),stA=day,stC='',stHtml='';
+const ymd=k=>k.split('-').map(Number);
+function pStart(k,r){const[y,m,d]=ymd(k);return r==='week'?shift(k,-((new Date(y,m-1,d).getDay()-WK+7)%7)):r==='month'?key(new Date(y,m-1,1)):r==='year'?key(new Date(y,0,1)):k}
+function pStep(k,r,n){const[y,m]=ymd(k);return r==='day'?shift(k,n):r==='week'?shift(k,7*n):r==='month'?key(new Date(y,m-1+n,1)):key(new Date(y+n,0,1))}
+const dt=k=>{const[y,m,d]=ymd(k);return new Date(y,m-1,d)};
+function pName(a,r){
+  const now=pStart(day,r),R={day:['Today','Yesterday'],week:['This week','Last week'],month:['This month','Last month'],year:['This year','Last year']}[r];
+  const full=r==='day'?nice(a):r==='month'?nice(a,{month:'long',year:'numeric'}):r==='year'?a.slice(0,4):new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short',...(a.slice(0,4)===day.slice(0,4)?{}:{year:'numeric'})}).formatRange(dt(a),dt(shift(a,6)));
+  return a===now?[R[0],full]:a===pStep(now,r,-1)?[R[1],full]:[full,''];
+}
+function stats(){
+  const done=every().filter(t=>t.done&&t.doneDay),r=stR,a=pStart(stA,r),z=pStep(a,r,1),p0=pStep(a,r,-1);
+  const inP=(from,to)=>done.filter(t=>t.doneDay>=from&&t.doneDay<to),now=inP(a,z),prev=inP(p0,a).length,first=done.reduce((m,t)=>t.doneDay<m?t.doneDay:m,day);
+  const m=new Map;now.forEach(t=>{const k=kind(t.icon)[0];m.set(k,(m.get(k)||0)+1)});
+  const cs=[...m].sort((x,y)=>y[1]-x[1]||(x[0]<y[0]?-1:1)),top=cs[0]?.[1]||1;if(stC&&!m.has(stC))stC='';
+  const[name,sub]=pName(a,r),n=now.length,pn={day:'day before',week:'week before',month:'month before',year:'year before'}[r];
+  let h=`<div class="ph"><button data-n="-1" aria-label="Earlier" ${a<=pStart(first,r)?'disabled':''}>${ic('left')}</button><div><b>${esc(name)}</b><span>${esc(sub)}</span></div><button data-n="1" aria-label="Later" ${z>day?'disabled':''}>${ic('right')}</button></div>
+  <p class="tot"><b>${n}</b> ${n===1?'todo':'todos'} done<span>${pn[0].toUpperCase()+pn.slice(1)}: ${prev}</span></p>`;
+  if(r!=='day'&&n){
+    const u=r==='year'?'month':'day',bs=[];for(let k=a;k<z;k=pStep(k,u,1))bs.push(k);
+    const cnt=bs.map(k=>{const e=pStep(k,u,1);return now.filter(t=>t.doneDay>=k&&t.doneDay<e&&(!stC||kind(t.icon)[0]===stC)).length}),mx=Math.max(1,...cnt),pk=cnt.indexOf(mx);
+    h+=`<h2>${stC?esc(kind(stC)[1]):'All categories'} by ${u}</h2><div class="cols ${r}">${bs.map((k,i)=>{const long=r==='year'?nice(k,{month:'long',year:'numeric'}):nice(k),lab=r==='year'?nice(k,{month:'short'}).slice(0,3):r==='week'?nice(k,{weekday:'short'}).slice(0,3):i%7?'':i+1;
+      return`<button data-k="${k}" data-tip="${esc(long)}|${cnt[i]} done" aria-label="${esc(long)}: ${cnt[i]} done" ${k>day?'disabled':''}><em>${cnt[i]&&(r!=='month'||i===pk)?cnt[i]:''}</em><i style="height:${(cnt[i]/mx*130).toFixed(1)}px"></i><span>${lab}</span></button>`}).join('')}</div>`;
+  }
+  h+=n?`<h2>By category</h2><ul class="cb">${cs.map(([k,c])=>`<li><button data-c="${k}" ${r==='day'?'disabled':`aria-pressed="${stC===k}"`} class="${stC&&stC!==k?'off':''}">${ic(k)}<span>${kind(k)[1]}</span><b>${c}</b><small>${Math.round(c/n*100)}%</small><u><i style="width:${c/top*100}%"></i></u></button></li>`).join('')}</ul>`
+    :`<div class="empty"><b>Nothing done ${a===pStart(day,r)?'yet':'here'}</b>${a===pStart(day,r)?'Tick off a todo and it shows up here.':'No todos were ticked off in this period.'}</div>`;
+  if(r==='day'&&n){const l=now.filter(t=>!t.gone);if(l.length)h+=`<h2>Todos</h2><ul class="later">${l.sort((x,y)=>(x.doneAt||0)-(y.doneAt||0)).map(t=>`<li>${ic(kind(t.icon)[0])}<span>${esc(t.text)}</span></li>`).join('')}</ul>`}
+  if(done.length)h+=`<p class="note">${done.length} ${done.length===1?'todo':'todos'} done in total since ${esc(nice(first,{day:'numeric',month:'long',year:'numeric'}))}. Kept on this device only. Clearing the browser data erases it.</p>`;
+  $('stR').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===r));
+  if(h===stHtml)return;stHtml=h;const f=document.activeElement,q=$('stB').contains(f)?['n','k','c'].filter(x=>f.dataset[x]).map(x=>`[data-${x}="${f.dataset[x]}"]`)[0]:'';
+  $('tip').hidden=true;$('stB').innerHTML=h;if(q)$('stB').querySelector(q)?.focus();
+}
+$('stR').onclick=e=>{const x=e.target.closest('[data-r]')?.dataset.r;if(x){stR=x;ls.set('range',x);stats()}};
+$('stB').onclick=e=>{const d=e.target.closest('button')?.dataset;if(!d)return;
+  if(d.n)stA=pStep(pStart(stA,stR),stR,+d.n);else if(d.c)stC=stC===d.c?'':d.c;else if(d.k){stA=d.k;stR=stR==='year'?'month':'day'}stats()};
+for(const v of['pointerover','focusin'])$('stB').addEventListener(v,e=>{const b=e.target.closest('[data-tip]'),t=$('tip');if(!b)return t.hidden=true;const[x,y]=b.dataset.tip.split('|');t.innerHTML=`<b>${esc(x)}</b><span>${esc(y)}</span>`;t.hidden=false;
+  const c=b.getBoundingClientRect();t.style.left=Math.max(8,Math.min(innerWidth-t.offsetWidth-8,c.left+c.width/2-t.offsetWidth/2))+'px';t.style.top=Math.max(4,c.top-t.offsetHeight-6)+'px'});
+for(const v of['pointerleave','focusout'])$('stB').addEventListener(v,()=>$('tip').hidden=true);
 
 /* ---------- sound ---------- */
 let ac,wet;
@@ -494,12 +557,12 @@ function calendar(b,cur){
 }
 $('list').onclick=e=>{const li=e.target.closest('li'),b=e.target.closest('button');if(!li||!b)return;const id=li.dataset.id,t=items[id];if(!t)return;
   if(b.matches('.tick'))toggle(id);else if(b.matches('.tx'))edit(id);else if(b.matches('.ic'))pick(id,b);
-  else if(b.dataset.a==='del'){save(id,null);flashMsg='';render();toast('Deleted',()=>save(id,t))}
+  else if(b.dataset.a==='del'){save(id,t.done?{...t,text:'',gone:true}:null);flashMsg='';render();toast(t.done?'Deleted. Your stats still count it.':'Deleted',()=>save(id,t))}
   else if(b.dataset.a==='later')pushMenu(id,b)};
 $('later').onclick=e=>{const b=e.target.closest('button'),id=b?.dataset.back||b?.dataset.move;if(!items[id])return;if(b.dataset.move)return pushMenu(id,b);move(id,day);render()};
 $('days').onclick=e=>{const t=items[e.target.closest('[data-again]')?.dataset.again];if(t){add(t.text,t.icon);render();e.target.textContent='Added to today'}};
 $('find').oninput=()=>{wide=30;history()};$('more').onclick=()=>{wide+=30;history()};
-$('tToday').onclick=()=>{view='today';render()};$('tPast').onclick=()=>{view='past';render()};
+$('tToday').onclick=()=>{view='today';render()};$('tPast').onclick=()=>{view='past';render()};$('tStats').onclick=()=>{view='stats';stA=day;render()};
 addEventListener('claude:export',e=>{if(view==='past')e.detail.setRows('#days',history().flatMap(d=>d.a.map(t=>({Day:d.k,Todo:t.text,Done:t.doneDay===d.k?'yes':'no'}))))});
 
 /* ---------- gym animation: a small 3D skeleton drawn on a canvas. X forward, Y up, Z to the side. ---------- */
@@ -725,7 +788,7 @@ async function desktop(){
   const paint=s=>{b.hidden=!(s==='available'||(s==='installed'&&desk.install.open));b.textContent=s==='installed'?'Open app':'Install as app';b.dataset.s=s;if(s==='installed')$('wtext').textContent='Installed. In the app, press Widget to float it on your desktop.'};paint(st);
   b.onclick=()=>desk.install[b.dataset.s==='installed'?'open':'request']().then(r=>{if(r==='installed')paint(r);if(r==='failed')$('wtext').textContent='The install did not go through. Try again.'},()=>{$('wtext').textContent='The install did not go through. Try again.'});
 }
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({draft:$('addI').value,view,rem:remOn}));hot?.ready?.(d=>{if(d?.draft&&!$('addI').value)$('addI').value=d.draft;if(d?.rem){remOn=S.on=true;render()}if(d?.view==='past'){view='past';render()}});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({draft:$('addI').value,view,rem:remOn}));hot?.ready?.(d=>{if(d?.draft&&!$('addI').value)$('addI').value=d.draft;if(d?.rem){remOn=S.on=true;render()}if(d?.view==='past'||d?.view==='stats'){view=d.view;render()}});
 if(S.on&&!nextAt)setNext(S.every);
 merge();mode(location.hash==='#widget');connect();desktop();dictation();
 }

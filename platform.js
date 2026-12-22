@@ -38,34 +38,62 @@ const db = { collection: () => ({
 }) };
 
 /* ---------- dictation: the browser's own speech recognition ---------- */
+// Phones often send no result, no final result or no end event, so every wait here has a time limit.
+const TOUCH = matchMedia('(pointer:coarse)').matches;
+const sounds = new Set;
+if (TOUCH && window.AudioContext) window.AudioContext = class extends AudioContext { constructor(...a) { super(...a); sounds.add(this); } };
 function dictation() {
   const w = host || window, SR = w.SpeechRecognition || w.webkitSpeechRecognition;
   if (!SR) return null;
-  let rec = null, ended = null, onS = () => {}, onP = () => {}, onF = () => {};
+  let cur = null, misses = 0, keyboard = false, onS = () => {}, onP = () => {}, onF = () => {};
   const WHY = { 'not-allowed': 'not_granted', 'audio-capture': 'not_granted', 'service-not-allowed': 'unavailable', 'language-not-supported': 'unavailable', network: 'upstream_error' };
+  const useKeyboard = () => { document.getElementById('addI').focus(); onS({ state: 'idle', reason: 'keyboard' }); };
+  function listen() {
+    const r = new SR, s = { drop: false }; let part = '', finals = 0, got = false, over = false, reason = 'ended', timer, done;
+    s.ended = new Promise(f => done = f);
+    const wait = (ms, f) => { clearTimeout(timer); timer = setTimeout(f, ms); };
+    const final = t => { t = t.trim(); part = ''; if (t && !s.drop) onF({ text: ' ' + t }); };
+    const finish = () => {
+      if (over) return;
+      over = true; clearTimeout(timer); clearTimeout(cap); cur = null;
+      r.onstart = r.onresult = r.onerror = r.onend = null;
+      try { r.abort(); } catch {}
+      final(part);
+      if (got) misses = 0;
+      else if (reason === 'ended') { reason = 'unheard'; if (TOUCH && ++misses > 1) keyboard = true; }
+      if (TOUCH && reason === 'unavailable') { keyboard = true; reason = 'keyboard'; }
+      sounds.forEach(a => a.resume().catch(() => {}));
+      onS({ state: 'idle', reason }); done();
+    };
+    const wrapUp = () => { try { r.stop(); } catch {} wait(1200, finish); };
+    s.stop = () => { reason = 'stopped'; wrapUp(); };
+    const cap = setTimeout(wrapUp, 60000);
+    r.lang = navigator.language; r.continuous = !TOUCH; r.interimResults = true;
+    r.onstart = () => { onS({ state: 'listening' }); wait(8000, wrapUp); };
+    r.onresult = e => {
+      part = '';
+      for (let i = finals; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript;
+        if (t.trim()) got = true;
+        if (e.results[i].isFinal) { finals = i + 1; final(t); } else part += t;
+      }
+      if (part && !s.drop) onP({ text: part.trim() });
+      if (reason !== 'stopped') wait(part ? 2500 : 4000, wrapUp);
+    };
+    r.onerror = e => { reason = WHY[e.error] || reason; if (reason !== 'stopped') wait(500, finish); };
+    r.onend = finish;
+    onS({ state: 'starting' });
+    wait(20000, finish); // time to answer the permission question
+    sounds.forEach(a => a.suspend().catch(() => {})); // on iPhone, playing sound can silence the microphone
+    cur = s;
+    try { r.start(); } catch { reason = 'upstream_error'; finish(); }
+  }
+  // Typing takes over: nothing heard after that may replace what was typed.
+  document.addEventListener('input', e => { if (e.target.id === 'addI' && cur) cur.drop = true; }, true);
   return {
     onState: f => onS = f, onPartial: f => onP = f, onFinal: f => onF = f,
-    async start() {
-      if (rec) return;
-      const r = rec = new SR; let reason = 'ended', done;
-      ended = new Promise(f => done = f);
-      r.lang = navigator.language; r.continuous = true; r.interimResults = true;
-      r.stopNow = () => { reason = 'stopped'; r.stop(); };
-      r.onstart = () => onS({ state: 'listening' });
-      r.onresult = e => {
-        let part = '';
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          const t = e.results[i][0].transcript;
-          if (e.results[i].isFinal) onF({ text: ' ' + t.trim() }); else part += t;
-        }
-        if (part) onP({ text: part.trim() });
-      };
-      r.onerror = e => { reason = WHY[e.error] || reason; };
-      r.onend = () => { rec = null; onS({ state: 'idle', reason }); done(); };
-      onS({ state: 'starting' });
-      try { r.start(); } catch { r.onend(); }
-    },
-    async stop() { if (rec) { rec.stopNow(); await ended; } },
+    async start() { if (keyboard) useKeyboard(); else if (!cur) listen(); },
+    async stop() { const s = cur; if (s) { s.stop(); await s.ended; } },
   };
 }
 

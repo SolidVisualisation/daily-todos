@@ -1,4 +1,4 @@
-const V = 'daily-todos-e8f5b1dbcb';
+const V = 'daily-todos-d1ae6a312f';
 const FILES = ['./', 'platform.js', 'manifest.webmanifest', 'icon-192.png', 'jura-latin-wght-normal.woff2', 'noto-sans-latin-wght-normal.woff2'];
 addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => skipWaiting())));
 addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('daily-todos-') && n !== V).map(n => caches.delete(n)))).then(() => clients.claim())));

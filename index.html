@@ -42,6 +42,9 @@ h1{font:300 clamp(30px,4.6vw,44px)/1.05 var(--title);margin:0;text-shadow:var(--
 .tabs button:hover,.ghost:hover{color:var(--ink)}
 .tabs [aria-pressed=true]{color:#fff;box-shadow:inset 0 -2px var(--blue)}
 .ghost svg{filter:drop-shadow(0 0 5px rgba(150,240,240,.5))}
+.app{isolation:isolate}
+#gym{position:fixed;z-index:-1;bottom:10px;pointer-events:none;opacity:.34}
+.wg #gym{position:absolute;left:14px;bottom:62px;opacity:.15}
 /* corner ticks */
 .cor{position:relative}
 .cor::before{content:"";position:absolute;inset:-5px;pointer-events:none;--c:#c9f3f2;background:
@@ -98,11 +101,14 @@ h2{font-weight:500;font-size:16px;color:var(--blue);margin:26px 0 8px}
 .stat{display:grid;grid-template-columns:1fr auto;align-items:end;gap:4px 18px}
 .dw{grid-column:1/-1;position:relative;width:100%;max-width:400px;margin:0 auto}
 #dial{display:block;width:100%;overflow:visible}
-.w path{stroke:#1f5f45;stroke-width:.8;fill:#0a2a1f;transition:fill .7s,stroke .7s}
-.w:nth-child(even) path{fill:#061b15}
-.w.on path{fill:url(#lit);stroke:#7dffc0}
-.g{fill:#cdf6f4;transition:fill .5s;filter:drop-shadow(0 0 4px rgba(150,240,240,.7))}
-.w .f{fill:#c8ffe4;stroke:none;opacity:0;transition:none}
+.w path{fill:#0a2a1f;transition:fill .7s}.alt .w path{fill:#061b15}
+.cat{outline:none}.cat[data-c]{cursor:pointer}.edge{fill:none;stroke:#1f5f45;stroke-width:1;transition:stroke .3s,stroke-width .2s}
+.cat.hot .w path{fill:#134b37}.cat.all .edge{stroke:#7dffc0}.cat.hot .edge{stroke:#dcfff4;stroke-width:2}
+.w.on path:first-child,.cat.hot .w.on path:first-child{fill:url(#lit)}
+#tip{position:fixed;z-index:25;pointer-events:none;background:#04131c;border:1px solid #1e6cab;padding:7px 12px;text-align:center;white-space:nowrap;box-shadow:0 0 30px rgba(30,120,200,.3)}
+#tip b{display:block;font:400 18px/1.25 var(--title)}#tip span{color:var(--dim);font-size:13px}
+.g.hot{fill:#fff}.g{pointer-events:none;fill:#cdf6f4;transition:fill .5s;filter:drop-shadow(0 0 4px rgba(150,240,240,.7))}
+.w .f,.alt .w .f,.cat.hot .w .f{fill:#c8ffe4;stroke:none;opacity:0;transition:none}
 .w.flash .f{animation:fl 1s ease-out}@keyframes fl{0%{opacity:0}35%{opacity:.85}100%{opacity:0}}
 .ring{fill:none;stroke:#8dffc9;stroke-width:1.5;opacity:0;transform-origin:0 0}
 .full .ring{animation:rg 1.7s ease-out}.full .ring+.ring{animation-delay:.25s}
@@ -125,6 +131,7 @@ h2{font-weight:500;font-size:16px;color:var(--blue);margin:26px 0 8px}
 .sw u::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;background:#7ea3a6;transition:.25s}
 .sw[aria-checked=true] u{background:var(--band);border-color:var(--blue)}
 .sw[aria-checked=true] u::after{transform:translateX(22px);background:#e6fbff;box-shadow:0 0 9px #7cc8ff}
+#gsw{margin-top:14px}#rnote:empty{display:none}#rnote:empty+#gsw{margin-top:0;border-top:0}
 .opt{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;align-items:center;padding:12px 4px 0}
 .opt label{color:var(--dim);font-size:15px}
 select,.opt input[type=time]{height:44px;background:#071820;border:1px solid var(--line);padding:0 8px;width:100%}
@@ -153,7 +160,7 @@ input[type=range]{accent-color:var(--blue);height:44px;width:100%}
 .cg{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.cg i{font-style:normal;font-size:13px;color:var(--dim);padding:4px 0}
 #pick .cg button{height:38px;position:relative}#pick button:disabled{color:#44636a;cursor:default;background:none}#pick .now{box-shadow:inset 0 0 0 1px #2c5058}
 .cg .has::after{content:"";position:absolute;left:50%;bottom:4px;width:12px;height:2px;margin-left:-6px;background:var(--green)}
-.later .mv{width:40px;height:44px;display:grid;place-items:center;margin-left:-6px}.later .mv:hover{color:#fff}#pick button:hover,#pick [aria-pressed=true]{background:var(--band)}
+.later .mv{color:#d8fbfa;width:40px;height:44px;display:grid;place-items:center;margin-left:-6px}.later .mv:hover{color:#fff;background:var(--band)}.later .mv svg{filter:drop-shadow(0 0 5px rgba(140,240,240,.65))}#pick button:hover,#pick [aria-pressed=true]{background:var(--band)}
 /* history */
 .find{width:100%;height:48px;background:#071820;border:1px solid var(--line);padding:0 14px;margin-bottom:8px}
 .day{border-bottom:1px solid var(--line);padding:18px 0 14px}
@@ -197,6 +204,7 @@ aside{margin-bottom:24px}.stat{grid-template-columns:minmax(0,150px) 1fr;column-
 </head>
 <body>
 <div class="app">
+<canvas id="gym" aria-hidden="true"></canvas>
 <header>
   <h1 id="h1">Today</h1>
   <nav class="tabs"><button id="tToday" aria-pressed="true">Today</button><button id="tPast" aria-pressed="false">Past days</button></nav>
@@ -216,7 +224,7 @@ aside{margin-bottom:24px}.stat{grid-template-columns:minmax(0,150px) 1fr;column-
   <section id="today">
     <form class="add cor" id="addF"><input id="addI" maxlength="300" autocomplete="off" placeholder="Add a todo for today" aria-label="Add a todo for today"><button type="button" id="mic" aria-label="Dictate a todo" title="Dictate a todo" aria-pressed="false" hidden></button><button aria-label="Add todo" id="addB"></button></form>
     <ul id="list"></ul>
-    <div class="empty" id="empty" hidden><b id="eT">Nothing on the list yet</b><span id="eS">Add your first todo above. Each one becomes a segment of the dial.</span></div>
+    <div class="empty" id="empty" hidden><b id="eT">Nothing on the list yet</b><span id="eS">Add your first todo above. The dial fills up as you tick them off.</span></div>
     <div id="later"></div>
   </section>
   <section id="past" hidden><input class="find" id="find" type="search" placeholder="Search past todos" aria-label="Search past todos"><div id="days"></div><button class="link" id="more" hidden>Show older days</button></section>
@@ -231,10 +239,12 @@ aside{margin-bottom:24px}.stat{grid-template-columns:minmax(0,150px) 1fr;column-
     <label for="vol">Volume</label><input type="range" id="vol" min="5" max="100">
   </div>
   <p class="note" id="rnote"></p>
+  <button class="sw" id="gsw" role="switch" aria-checked="true"></button>
 </section>
 </div>
 <div id="winfo"><p class="note" id="wtext"></p><button class="btn" id="inst" hidden>Install as app</button></div>
 <div id="ask" role="dialog" aria-labelledby="askH" hidden><h3 id="askH"></h3><p id="askP"></p><ul id="askL"></ul><div class="row"><button class="btn" id="still">Still on it</button><button class="btn q" id="snooze">Ask again in 10 min</button></div></div>
+<div id="tip" role="tooltip" hidden></div>
 <div id="how" role="status" hidden><span></span><button class="link">Got it</button></div>
 <div id="toast" role="status" hidden><span></span><button class="link">Undo</button></div>
 <script>
@@ -242,7 +252,7 @@ aside{margin-bottom:24px}.stat{grid-template-columns:minmax(0,150px) 1fr;column-
 const I={"cube": "M223.68,66.15,135.68,18a15.88,15.88,0,0,0-15.36,0l-88,48.17a16,16,0,0,0-8.32,14v95.64a16,16,0,0,0,8.32,14l88,48.17a15.88,15.88,0,0,0,15.36,0l88-48.17a16,16,0,0,0,8.32-14V80.18A16,16,0,0,0,223.68,66.15ZM128,120,47.65,76,128,32l80.35,44Zm8,99.64V133.83l80-43.78v85.76Z", "phone": "M231.88,175.08A56.26,56.26,0,0,1,176,224C96.6,224,32,159.4,32,80A56.26,56.26,0,0,1,80.92,24.12a16,16,0,0,1,16.62,9.52l21.12,47.15,0,.12A16,16,0,0,1,117.39,96c-.18.27-.37.52-.57.77L96,121.45c7.49,15.22,23.41,31,38.83,38.51l24.34-20.71a8.12,8.12,0,0,1,.75-.56,16,16,0,0,1,15.17-1.4l.13.06,47.11,21.11A16,16,0,0,1,231.88,175.08Z", "envelope": "M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48Zm-8,144H40V74.19l82.59,75.71a8,8,0,0,0,10.82,0L216,74.19V192Z", "cart": "M230.14,58.87A8,8,0,0,0,224,56H62.68L56.6,22.57A8,8,0,0,0,48.73,16H24a8,8,0,0,0,0,16h18L67.56,172.29a24,24,0,0,0,5.33,11.27,28,28,0,1,0,44.4,8.44h45.42A27.75,27.75,0,0,0,160,204a28,28,0,1,0,28-28H91.17a8,8,0,0,1-7.87-6.57L80.13,152h116a24,24,0,0,0,23.61-19.71l12.16-66.86A8,8,0,0,0,230.14,58.87ZM104,204a12,12,0,1,1-12-12A12,12,0,0,1,104,204Zm96,0a12,12,0,1,1-12-12A12,12,0,0,1,200,204Z", "money": "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm12,152h-4v8a8,8,0,0,1-16,0v-8H104a8,8,0,0,1,0-16h36a12,12,0,0,0,0-24H116a28,28,0,0,1,0-56h4V72a8,8,0,0,1,16,0v8h16a8,8,0,0,1,0,16H116a12,12,0,0,0,0,24h24a28,28,0,0,1,0,56Z", "barbell": "M200,64V192a16,16,0,0,1-16,16H168a16,16,0,0,1-16-16V136H104v56a16,16,0,0,1-16,16H72a16,16,0,0,1-16-16V64A16,16,0,0,1,72,48H88a16,16,0,0,1,16,16v56h48V64a16,16,0,0,1,16-16h16A16,16,0,0,1,200,64ZM36,72H32A16,16,0,0,0,16,88v32H8.27A8.18,8.18,0,0,0,0,127.47,8,8,0,0,0,8,136h8v32a16,16,0,0,0,16,16h4a4,4,0,0,0,4-4V76A4,4,0,0,0,36,72Zm220,55.47a8.18,8.18,0,0,0-8.25-7.47H240V88a16,16,0,0,0-16-16h-4a4,4,0,0,0-4,4V180a4,4,0,0,0,4,4h4a16,16,0,0,0,16-16V136h8A8,8,0,0,0,256,127.47Z", "heart": "M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z", "fork": "M216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40Zm-96.11-1.31a8,8,0,1,0-15.78,2.63L111.89,88H88V40a8,8,0,0,0-16,0V88H48.11l7.78-46.68a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z", "airplane": "M215.52,197.26a8,8,0,0,1-1.86,8.39l-24,24A8,8,0,0,1,184,232a7.09,7.09,0,0,1-.79,0,8,8,0,0,1-5.87-3.52l-44.07-66.12L112,183.59V208a8,8,0,0,1-2.34,5.65s-14,14.06-15.88,15.88A7.91,7.91,0,0,1,91,231.41a8,8,0,0,1-10.41-4.35l-.06-.15-14.7-36.76L29,175.42a8,8,0,0,1-2.69-13.08l16-16A8,8,0,0,1,48,144H72.4l21.27-21.27L27.56,78.65a8,8,0,0,1-1.22-12.32l24-24a8,8,0,0,1,8.39-1.86l85.94,31.25L176.2,40.19a28,28,0,0,1,39.6,39.6l-31.53,31.53Z", "users": "M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a8,8,0,0,0,7.73-5.93A8.22,8.22,0,0,0,252.38,195.48Z", "code": "M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM92.8,145.6a8,8,0,1,1-9.6,12.8l-32-24a8,8,0,0,1,0-12.8l32-24a8,8,0,0,1,9.6,12.8L69.33,128Zm58.89-71.4-32,112a8,8,0,1,1-15.38-4.4l32-112a8,8,0,0,1,15.38,4.4Zm53.11,60.2-32,24a8,8,0,0,1-9.6-12.8L186.67,128,163.2,110.4a8,8,0,1,1,9.6-12.8l32,24a8,8,0,0,1,0,12.8Z", "book": "M240,56V200a8,8,0,0,1-8,8H160a24,24,0,0,0-24,23.94,7.9,7.9,0,0,1-5.12,7.55A8,8,0,0,1,120,232a24,24,0,0,0-24-24H24a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H88a32,32,0,0,1,32,32v87.73a8.17,8.17,0,0,0,7.47,8.25,8,8,0,0,0,8.53-8V80a32,32,0,0,1,32-32h64A8,8,0,0,1,240,56Z", "pencil": "M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM192,108.68,147.31,64l24-24L216,84.68Z", "briefcase": "M152,112a8,8,0,0,1-8,8H112a8,8,0,0,1,0-16h32A8,8,0,0,1,152,112Zm80-40V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56H80V48a24,24,0,0,1,24-24h48a24,24,0,0,1,24,24v8h40A16,16,0,0,1,232,72ZM96,56h64V48a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8Zm120,57.61V72H40v41.61A184,184,0,0,0,128,136,184,184,0,0,0,216,113.61Z", "wrench": "M232,96a72,72,0,0,1-100.94,66L79,222.22c-.12.14-.26.29-.39.42a32,32,0,0,1-45.26-45.26c.14-.13.28-.27.43-.39L94,124.94a72.07,72.07,0,0,1,83.54-98.78,8,8,0,0,1,3.93,13.19L144,80l5.66,26.35L176,112l40.65-37.52a8,8,0,0,1,13.19,3.93A72.6,72.6,0,0,1,232,96Z", "plant": "M205.41,159.07a60.9,60.9,0,0,1-31.83,8.86,71.71,71.71,0,0,1-27.36-5.66A55.55,55.55,0,0,0,136,194.51V224a8,8,0,0,1-8.53,8,8.18,8.18,0,0,1-7.47-8.25V211.31L81.38,172.69A52.5,52.5,0,0,1,63.44,176a45.82,45.82,0,0,1-23.92-6.67C17.73,156.09,6,125.62,8.27,87.79a8,8,0,0,1,7.52-7.52c37.83-2.23,68.3,9.46,81.5,31.25A46,46,0,0,1,103.74,140a4,4,0,0,1-6.89,2.43l-19.2-20.1a8,8,0,0,0-11.31,11.31l53.88,55.25c.06-.78.13-1.56.21-2.33a68.56,68.56,0,0,1,18.64-39.46l50.59-53.46a8,8,0,0,0-11.31-11.32l-49,51.82a4,4,0,0,1-6.78-1.74c-4.74-17.48-2.65-34.88,6.4-49.82,17.86-29.48,59.42-45.26,111.18-42.22a8,8,0,0,1,7.52,7.52C250.67,99.65,234.89,141.21,205.41,159.07Z", "house": "M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z", "calendar": "M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,48H48V48H72v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24Z", "bell": "M221.8,175.94C216.25,166.38,208,139.33,208,104a80,80,0,1,0-160,0c0,35.34-8.26,62.38-13.81,71.94A16,16,0,0,0,48,200H88.81a40,40,0,0,0,78.38,0H208a16,16,0,0,0,13.8-24.06ZM128,216a24,24,0,0,1-22.62-16h45.24A24,24,0,0,1,128,216Z", "belloff": "M221.84,192v0a1.85,1.85,0,0,1-3,.28L83.27,43.19a4,4,0,0,1,.8-6A79.55,79.55,0,0,1,129.17,24C173,24.66,207.8,61.1,208,104.92c.14,34.88,8.31,61.54,13.82,71A15.89,15.89,0,0,1,221.84,192Zm-7.92,18.62a8,8,0,0,1-11.85,10.76L182.62,200H167.16a40,40,0,0,1-78.41,0H47.91a15.78,15.78,0,0,1-13.59-7.59,16.42,16.42,0,0,1-.09-16.68c5.55-9.73,13.7-36.64,13.7-71.73A79.42,79.42,0,0,1,58.79,63.85L42,45.38A8,8,0,1,1,53.84,34.62ZM150.59,200H105.32a24,24,0,0,0,45.27,0Z", "mic": "M80,128V64a48,48,0,0,1,96,0v64a48,48,0,0,1-96,0Zm128,0a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V240a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z", "trash": "M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM112,168a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm0-120H96V40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8Z", "later": "M229.66,109.66l-48,48A8,8,0,0,1,168,152V112H128a88.1,88.1,0,0,0-88,88,8,8,0,0,1-16,0A104.11,104.11,0,0,1,128,96h40V56a8,8,0,0,1,13.66-5.66l48,48A8,8,0,0,1,229.66,109.66Z", "widget": "M216,48H40A16,16,0,0,0,24,64V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V64A16,16,0,0,0,216,48Zm0,144H136V128h80v64Z", "expand": "M109.66,146.34a8,8,0,0,1,0,11.32L83.31,184l18.35,18.34A8,8,0,0,1,96,216H48a8,8,0,0,1-8-8V160a8,8,0,0,1,13.66-5.66L72,172.69l26.34-26.35A8,8,0,0,1,109.66,146.34ZM83.31,72l18.35-18.34A8,8,0,0,0,96,40H48a8,8,0,0,0-8,8V96a8,8,0,0,0,13.66,5.66L72,83.31l26.34,26.35a8,8,0,0,0,11.32-11.32ZM208,40H160a8,8,0,0,0-5.66,13.66L172.69,72,146.34,98.34a8,8,0,0,0,11.32,11.32L184,83.31l18.34,18.35A8,8,0,0,0,216,96V48A8,8,0,0,0,208,40Zm3.06,112.61a8,8,0,0,0-8.72,1.73L184,172.69l-26.34-26.35a8,8,0,0,0-11.32,11.32L172.69,184l-18.35,18.34A8,8,0,0,0,160,216h48a8,8,0,0,0,8-8V160A8,8,0,0,0,211.06,152.61Z", "plus": "M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z", "check": "M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z", "minus": "M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128Z", "left": "M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z", "right": "M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z"};
 const $=i=>document.getElementById(i),ic=n=>`<svg class="i" viewBox="0 0 256 256" aria-hidden="true"><path d="${I[n]||I.cube}"/></svg>`;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt()};`);
-const KINDS=[['phone','Call',/\b(call|phone|ring|dial)\b/i],['envelope','Message',/\b(e-?mails?|mail|reply|message|send|invite|write to)\b/i],['cart','Shopping',/\b(buy|shop|shopping|groceries|grocery|order|pick up|supermarket)\b/i],['money','Money',/\b(pay|bill|bills|invoice|tax|taxes|bank|budget|rent)\b/i],['barbell','Exercise',/\b(gym|run|workout|train|yoga|swim|exercise|walk|bike|stretch)\b/i],['heart','Health',/\b(doctor|dentist|health|medicine|pills?|pharmacy|therapy|meditate)\b/i],['fork','Food',/\b(cook|lunch|dinner|breakfast|eat|meal|recipe|bake)\b/i],['airplane','Travel',/\b(flight|travel|trip|hotel|pack|airport|train ticket|passport)\b/i],['users','People',/\b(meet|meeting|team|friends?|party|kids|family|visit|interview)\b/i],['code','Code',/\b(code|deploy|bug|app|website|script|render|server)\b/i],['book','Read',/\b(read|book|study|learn|course|research)\b/i],['pencil','Write',/\b(write|draft|edit|design|draw|sketch|notes?|plan)\b/i],['briefcase','Work',/\b(work|client|report|presentation|project|office|proposal|contract)\b/i],['wrench','Fix',/\b(fix|repair|install|build|assemble|change|replace)\b/i],['plant','Garden',/\b(water|plants?|garden|flowers?)\b/i],['house','Home',/\b(clean|laundry|home|house|vacuum|dishes|tidy|trash|wash)\b/i],['calendar','Date',/\b(book|schedule|appointment|calendar|reserve|birthday)\b/i],['cube','Anything',/$^/]];
+const KINDS=[['phone','Calls',/\b(call|phone|ring|dial)\b/i],['envelope','Messages',/\b(e-?mails?|mail|reply|message|send|invite|write to)\b/i],['cart','Shopping',/\b(buy|shop|shopping|groceries|grocery|order|pick up|supermarket)\b/i],['money','Money',/\b(pay|bill|bills|invoice|tax|taxes|bank|budget|rent)\b/i],['barbell','Exercise',/\b(gym|run|workout|train|yoga|swim|exercise|walk|bike|stretch)\b/i],['heart','Health',/\b(doctor|dentist|health|medicine|pills?|pharmacy|therapy|meditate)\b/i],['fork','Food',/\b(cook|lunch|dinner|breakfast|eat|meal|recipe|bake)\b/i],['airplane','Travel',/\b(flight|travel|trip|hotel|pack|airport|train ticket|passport)\b/i],['users','People',/\b(meet|meeting|team|friends?|party|kids|family|visit|interview)\b/i],['code','Code',/\b(code|deploy|bug|app|website|script|render|server)\b/i],['book','Reading',/\b(read|book|study|learn|course|research)\b/i],['pencil','Writing',/\b(write|draft|edit|design|draw|sketch|notes?|plan)\b/i],['briefcase','Work',/\b(work|client|report|presentation|project|office|proposal|contract)\b/i],['wrench','Repairs',/\b(fix|repair|install|build|assemble|change|replace)\b/i],['plant','Garden',/\b(water|plants?|garden|flowers?)\b/i],['house','Home',/\b(clean|laundry|home|house|vacuum|dishes|tidy|trash|wash)\b/i],['calendar','Appointments',/\b(book|schedule|appointment|calendar|reserve|birthday)\b/i],['cube','Other',/$^/]];
 const guess=t=>(KINDS.find(k=>k[2].test(t))||['cube'])[0];
 
 /* ---------- days and data ---------- */
@@ -251,7 +261,7 @@ const shift=(k,n)=>{const[y,m,d]=k.split('-').map(Number);return key(new Date(y,
 const nice=(k,o={weekday:'long',day:'numeric',month:'long'})=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,o)};
 const dayName=k=>k===shift(day,1)?'Tomorrow':nice(k,{weekday:'long',day:'numeric',month:'long',...(k.slice(0,4)===day.slice(0,4)?{}:{year:'numeric'})});
 const ls={get(k,f){try{return JSON.parse(localStorage.getItem('todos.'+k))??f}catch{return f}},set(k,v){try{localStorage.setItem('todos.'+k,JSON.stringify(v))}catch{}}};
-const DEF={id:'settings',kind:'settings',on:false,every:45,from:'08:00',to:'21:00',tone:'chime',vol:55};
+const DEF={id:'settings',kind:'settings',on:false,every:45,from:'08:00',to:'21:00',tone:'chime',vol:55,gym:true};
 let server=ls.get('cache',{}),pend=ls.get('pending',{}),items={},S={...DEF};
 let col=null,busy=new Set,day=key(),view='today',wide=30,hold=new Set,editing=null,desk=null,isW=false,inApp=false,loaded=false;
 const clean=o=>o&&typeof o==='object';
@@ -312,16 +322,37 @@ function digits(n){const s=String(n).padStart(3,'0'),z=3-String(n).length;$('pct
 function roll(to){cancelAnimationFrame(raf);const from=shown??to,t0=performance.now();shown=to;if(from===to||document.hidden)return digits(to);
   const f=t=>{const p=Math.max(0,Math.min(1,(t-t0)/700));digits(Math.round(from+(to-from)*(1-(1-p)**3)));if(p<1)raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
 const P=(r,a)=>[r*Math.sin(a),-r*Math.cos(a)].map(v=>v.toFixed(1)).join(' ');
+/* one segment per category, as wide as its share of the day; it lights up in steps as its todos get done */
+const kind=k=>(KINDS.find(x=>x[0]===k)||KINDS.at(-1));
+let cats=[];
 function dial(ts){
-  const n=ts.length,k=ts.map(t=>t.id+t.icon).join();
+  const m=new Map;ts.forEach(t=>{const k=kind(t.icon)[0];m.has(k)||m.set(k,{k,n:0,d:0});const c=m.get(k);c.n++;if(t.done)c.d++});cats=[...m.values()];
+  const n=ts.length,k=cats.map(c=>c.k+c.n).join();
   if(k!==dialKey||!$('dial').firstChild){
-    dialKey=k;const c=n||7,per=Math.max(1,Math.ceil(7/c)),m=c*per,R=172,st=2*Math.PI/m,z=n>14?0:n>9?30:n>6?38:46;
-    $('dial').innerHTML=`<defs><radialGradient id="lit" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="180"><stop offset="0" stop-color="#0c5f3d"/><stop offset="1" stop-color="#27bd78"/></radialGradient><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#000" opacity=".5"/></pattern></defs><circle class="ring" r="178"/><circle class="ring" r="178"/><g>`+
-    Array.from({length:c},(_,i)=>{const a=i*per*st,pts=Array.from({length:per+1},(_,j)=>P(R,a+j*st)).join('L'),d=c===1?`M${pts}Z`:`M0 0L${pts}Z`,mid=a+per*st/2,r=c===1?0:126,x=r*Math.sin(mid)-z/2,y=-r*Math.cos(mid)-z/2;
-      return`<g class="w" data-id="${esc(ts[i]?.id||'')}"><path d="${d}"/>${ts[i]&&z?`<svg class="g" x="${x}" y="${y}" width="${z}" height="${z}" viewBox="0 0 256 256"><path style="fill:inherit;stroke:none" d="${I[ts[i].icon]||I.cube}"/></svg>`:''}<path class="f" d="${d}"/></g>`}).join('')+`</g>`;const X=`<path fill="url(#dots)" pointer-events="none" d="M${Array.from({length:m},(_,j)=>P(R,j*st)).join('L')}Z"/>`;$('dial').insertAdjacentHTML('beforeend',X+[...$('dial').querySelectorAll('.g')].map(g=>g.outerHTML).join(''));$('dial').querySelectorAll('.w .g').forEach(g=>g.remove());
+    dialKey=k;tipHide();const c=n||7,per=Math.max(1,Math.ceil(7/c)),tot=c*per,R=172,st=2*Math.PI/tot;
+    const arc=(i,l)=>{const p=Array.from({length:l*per+1},(_,j)=>P(R,(i*per+j)*st)).join('L');return l===c?`M${p}Z`:`M0 0L${p}Z`};
+    let at=0,icons='',seg='';
+    for(const[ci,x]of(n?cats:Array.from({length:7},()=>({n:1}))).entries()){
+      const ang=x.n/c*2*Math.PI,mid=at/c*2*Math.PI+ang/2,one=x.n===c,z=one?56:Math.min(48,Math.max(15,2*126*Math.sin(Math.min(Math.PI,ang)/2)*.6)),q=one?0:126;
+      seg+=`<g class="cat${ci%2?' alt':''}" ${x.k?`data-c="${x.k}" tabindex="0" role="img"`:''}>${Array.from({length:x.n},(_,j)=>`<g class="w"><path d="${arc(at+j,1)}"/><path class="f" d="${arc(at+j,1)}"/></g>`).join('')}<path class="edge" d="${arc(at,x.n)}"/></g>`;
+      if(x.k)icons+=`<svg class="g" data-g="${x.k}" x="${q*Math.sin(mid)-z/2}" y="${-q*Math.cos(mid)-z/2}" width="${z}" height="${z}" viewBox="0 0 256 256"><path d="${I[x.k]}"/></svg>`;
+      at+=x.n}
+    $('dial').innerHTML=`<defs><radialGradient id="lit" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="180"><stop offset="0" stop-color="#0c5f3d"/><stop offset="1" stop-color="#27bd78"/></radialGradient><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".7" fill="#000" opacity=".5"/></pattern></defs><circle class="ring" r="178"/><circle class="ring" r="178"/>${seg}<path fill="url(#dots)" pointer-events="none" d="M${Array.from({length:tot},(_,j)=>P(R,j*st)).join('L')}Z"/>${icons}`;
   }
-  $('dial').querySelectorAll('.w').forEach((g,i)=>g.classList.toggle('on',!!ts[i]?.done));
+  for(const c of cats){const g=$('dial').querySelector(`[data-c="${c.k}"]`);g.querySelectorAll('.w').forEach((w,i)=>w.classList.toggle('on',i<c.d));g.classList.toggle('all',c.d===c.n);g.setAttribute('aria-label',`${kind(c.k)[1]}: ${c.d} of ${c.n} done, ${Math.round(c.n/n*100)}% of the day`)}
+  if(tipK)tipShow(tipK);
 }
+let tipK='';
+function tipHide(){tipK='';$('tip').hidden=true;$('dial').querySelectorAll('.hot').forEach(e=>e.classList.remove('hot'))}
+function tipShow(k){
+  const c=cats.find(c=>c.k===k),n=cats.reduce((a,c)=>a+c.n,0),g=$('dial').querySelector(`[data-g="${k}"]`);if(!c||!g)return tipHide();
+  tipHide();tipK=k;const e=$('tip');e.innerHTML=`<b>${kind(k)[1]}</b><span>${c.d} of ${c.n} done, ${Math.round(c.n/n*100)}% of the day</span>`;e.hidden=false;
+  $('dial').querySelector(`[data-c="${k}"]`).classList.add('hot');g.classList.add('hot');
+  const r=g.getBoundingClientRect(),w=e.offsetWidth,h=e.offsetHeight,top=r.top-h-8;e.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';e.style.top=(isW?$('dial').getBoundingClientRect().bottom+4:top<4?r.bottom+8:top)+'px';
+}
+for(const v of['pointerover','focusin','click'])$('dial').addEventListener(v,e=>{const k=e.target.closest?.('[data-c]')?.dataset.c;if(k){if(k!==tipK||v==='click')tipShow(k)}else tipHide()});
+$('dial').addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')tipHide()});$('dial').addEventListener('focusout',tipHide);
+addEventListener('pointerdown',e=>{if(!$('dial').contains(e.target))tipHide()});addEventListener('scroll',tipHide,{passive:true});
 let flashMsg='',flashT=0;
 function stat(){
   const ts=on(day).sort(ordr),n=ts.length,d=ts.filter(t=>t.done).length,l=n-d,p=n?Math.round(d/n*100):0;
@@ -333,7 +364,7 @@ function stat(){
 }
 function row(t){
   const li=document.createElement('li');li.dataset.id=t.id;
-  li.innerHTML=`<button class="tick" role="checkbox"><svg viewBox="0 0 26 26"><path class="o" d="M6 2H20L24 6V20L20 24H6L2 20V6Z"/><path class="v" d="M8 13.5L11.8 17L18.5 9.5"/></svg></button><button class="ic" title="Change icon"></button><button class="tx" title="Edit"><span></span><small></small></button><div class="act"><button data-a="later" title="Push to another day" aria-label="Push to another day" aria-haspopup="menu">${ic('later')}</button><button data-a="del" title="Delete" aria-label="Delete">${ic('trash')}</button></div>`;
+  li.innerHTML=`<button class="tick" role="checkbox"><svg viewBox="0 0 26 26"><path class="o" d="M6 2H20L24 6V20L20 24H6L2 20V6Z"/><path class="v" d="M8 13.5L11.8 17L18.5 9.5"/></svg></button><button class="ic"></button><button class="tx" title="Edit"><span></span><small></small></button><div class="act"><button data-a="later" title="Push to another day" aria-label="Push to another day" aria-haspopup="menu">${ic('later')}</button><button data-a="del" title="Delete" aria-label="Delete">${ic('trash')}</button></div>`;
   return li;
 }
 const rows=new Map;
@@ -347,16 +378,16 @@ function list(ts){
     if(ul.children[i]!==e)ul.insertBefore(e,ul.children[i]||null);
     e.classList.toggle('done',!!t.done);
     const b=e.querySelector('.tick');b.setAttribute('aria-checked',!!t.done);b.setAttribute('aria-label',t.text);
-    const g=e.querySelector('.ic');if(g.dataset.i!==t.icon){g.dataset.i=t.icon;g.innerHTML=ic(t.icon);g.setAttribute('aria-label','Change icon for '+t.text)}
+    const g=e.querySelector('.ic');if(g.dataset.i!==t.icon){g.dataset.i=t.icon;g.innerHTML=ic(t.icon);g.title=kind(t.icon)[1]+': change category';g.setAttribute('aria-label',`Category ${kind(t.icon)[1]}. Change it for ${t.text}`)}
     e.querySelector('.tx span').textContent=t.text;
     e.querySelector('.tx small').textContent=t.day<day&&!t.done?'Carried over from '+nice(t.day,{weekday:'short',day:'numeric',month:'short'}):'';
     e.querySelector('[data-a=later]').hidden=!!t.done;
   });
   if(!matchMedia('(prefers-reduced-motion:reduce)').matches)for(const[k,e]of rows){const dy=was.has(k)?was.get(k)-e.offsetTop:0;if(dy)e.animate([{transform:`translateY(${dy}px)`},{transform:'none'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'})}
   $('empty').hidden=o.length>0;ul.hidden=!o.length;
-  const ever=all().length;$('eT').textContent=ever?'Nothing on the list today':'Nothing on the list yet';$('eS').textContent=isW?'Add a todo below.':'Add '+(ever?'a':'your first')+' todo above. Each one becomes a segment of the dial.';
+  const ever=all().length;$('eT').textContent=ever?'Nothing on the list today':'Nothing on the list yet';$('eS').textContent=isW?'Add a todo below.':'Add '+(ever?'a':'your first')+' todo above. The dial fills up as you tick them off.';
   const next=all().filter(t=>t.day>day&&!t.done).sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:ordr(a,b));
-  $('later').innerHTML=[...new Set(next.map(t=>t.day))].map(k=>`<h2>${esc(dayName(k))}</h2><ul class="later">${next.filter(t=>t.day===k).map(t=>`<li>${ic(t.icon)}<span>${esc(t.text)}</span><button class="link" data-back="${esc(t.id)}">Do today</button><button class="mv" data-move="${esc(t.id)}" title="Push to another day" aria-label="Push ${esc(t.text)} to another day">${ic('calendar')}</button></li>`).join('')}</ul>`).join('');
+  $('later').innerHTML=[...new Set(next.map(t=>t.day))].map(k=>`<h2>${esc(dayName(k))}</h2><ul class="later">${next.filter(t=>t.day===k).map(t=>`<li>${ic(t.icon)}<span>${esc(t.text)}</span><button class="link" data-back="${esc(t.id)}">Do today</button><button class="mv" data-move="${esc(t.id)}" title="Push to another day" aria-label="Push ${esc(t.text)} to another day">${ic('later')}</button></li>`).join('')}</ul>`).join('');
 }
 function history(){
   const q=$('find').value.trim().toLowerCase(),map=[];
@@ -406,7 +437,7 @@ function toggle(id){
     e.insertAdjacentHTML('beforeend','<i class="beam"></i>');const b=e.querySelector('.tick');b.classList.add('pop');
     b.insertAdjacentHTML('beforeend',Array.from({length:12},(_,i)=>`<i class="sp" style="--a:${i*30}deg;--d:${26+i%3*9}px"></i>`).join(''));
     setTimeout(()=>{e.querySelectorAll('.beam,.sp').forEach(x=>x.remove());b.classList.remove('pop')},900)}
-  const g=[...$('dial').querySelectorAll('.w')].find(g=>g.dataset.id===id);
+  const g=[...$('dial').querySelectorAll(`[data-c="${kind(t.icon)[0]}"] .w.on`)].at(-1);
   setTimeout(()=>{g?.classList.add('flash');setTimeout(()=>g?.classList.remove('flash'),1100)},260);
   const pl=$('plus');pl.textContent='+'+(p-before);pl.classList.remove('go');void pl.offsetWidth;pl.classList.add('go');
   if(!l){fullS();$('dial').classList.remove('full');void $('dial').getBoundingClientRect();$('dial').classList.add('full');$('dial').querySelectorAll('.w').forEach((w,i)=>setTimeout(()=>{w.classList.add('flash');setTimeout(()=>w.classList.remove('flash'),1100)},500+i*90));setTimeout(()=>$('dial').classList.remove('full'),2300)}
@@ -459,6 +490,108 @@ $('find').oninput=()=>{wide=30;history()};$('more').onclick=()=>{wide+=30;histor
 $('tToday').onclick=()=>{view='today';render()};$('tPast').onclick=()=>{view='past';render()};
 addEventListener('claude:export',e=>{if(view==='past')e.detail.setRows('#days',history().flatMap(d=>d.a.map(t=>({Day:d.k,Todo:t.text,Done:t.doneDay===d.k?'yes':'no'}))))});
 
+/* ---------- gym animation: a small 3D skeleton drawn on a canvas. X forward, Y up, Z to the side. ---------- */
+const GYM=(()=>{
+const YAW=.6,PIT=.13,cy=Math.cos(YAW),sy=Math.sin(YAW),cp=Math.cos(PIT),sp=Math.sin(PIT),TAU=Math.PI*2;
+const V=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],len=a=>Math.hypot(...a),unit=a=>{const l=len(a)||1;return a.map(v=>v/l)},mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const lerp=(a,b,t)=>a+(b-a)*t,ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+const P=([x,y,z])=>{const d=x*sy+z*cy;return[x*cy-z*sy,-y*cp+d*sp]};
+const LINE='#8ff0ea',SKIN='#2b7275',GEAR='#0a2a3b',HAIR='#0b3540';
+const WHO={man:{k:1,sw:19.5,hw:8.5,arm:1,leg:1,shirt:'#12588f',mid:'#12588f',bot:'#0d3450',thigh:'#0d3450',shank:SKIN,shoe:'#8fd8d8',
+    tor:[[-6,13,10,-1],[4,15,11.5,-1.5],[18,13.6,9.6,0],[34,17.5,12,2],[45,17.5,9.5,.5],[53,8,5.5,-1]]},
+  woman:{k:.94,sw:15.5,hw:8.8,arm:.76,leg:.95,shirt:'#1c9a69',mid:SKIN,bot:'#124563',thigh:'#124563',shank:'#124563',shoe:'#b9f3d8',
+    tor:[[-6,13,10.5,-2],[4,15,12,-2.5],[19,10.4,7.8,0],[33,13,11,2],[44,13,8,.5],[52,6,4.5,-1]]}};
+/* keyed curve over one stride */
+const curve=(k,p)=>{p=(p%1+1)%1;let i=0;while(i<k.length-2&&k[i+1][0]<=p)i++;const g=j=>{const n=k.length-1,m=(j%n+n)%n;return[k[m][0]+(j-m)/n,k[m][1]]},[a,b,c,d]=[g(i-1),g(i),g(i+1),g(i+2)],h=c[0]-b[0],t=(p-b[0])/h,m1=(c[1]-a[1])/(c[0]-a[0])*h,m2=(d[1]-b[1])/(d[0]-b[0])*h,t2=t*t,t3=t2*t;return(2*t3-3*t2+1)*b[1]+(t3-2*t2+t)*m1+(3*t2-2*t3)*c[1]+(t3-t2)*m2};
+const THIGH=[[0,30],[.15,12],[.34,-22],[.5,-10],[.66,24],[.82,46],[.92,41],[1,30]],KNEE=[[0,14],[.13,36],[.33,16],[.46,58],[.6,102],[.76,80],[.9,28],[1,14]],FOOT=[[0,8],[.1,0],[.22,-6],[.35,-42],[.55,-78],[.8,-14],[.92,8],[1,8]];
+function ik(a,b,l1,l2,pole){const v=V(b,a,-1),D=Math.min(len(v),(l1+l2)*.998),u=unit(v),x=(l1*l1-l2*l2+D*D)/(2*D),h=Math.sqrt(Math.max(0,l1*l1-x*x));const q=unit(V(pole,u,-dot(pole,u)));return[V(V(a,u,x),q,h),V(a,u,D)]}
+return function(cv){
+  const g=cv.getContext('2d');let W=0,H=0,S=1,items=[],tail=null,last=0;
+  const add=(d,segs)=>items.push({d,segs});
+  /* a rounded piece between two circles */
+  const cap=(a,ra,b,rb,col)=>({c:[[...P(a),ra],[...P(b),rb]],col});
+  const chain=(a,b,prof,f,col,k)=>{const o=[];for(let i=0;i<prof.length-1;i++){const[p,r,s]=prof[i],[p2,r2,s2]=prof[i+1];o.push(cap(V(mix(a,b,p),f,s*k),r*k,V(mix(a,b,p2),f,s2*k),r2*k,Array.isArray(col)?col[i]:col))}return o};
+  const hull=(pts,col,line)=>{pts=pts.map(P).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const h=s=>{const o=[];for(const p of s){while(o.length>1&&(o.at(-1)[0]-o.at(-2)[0])*(p[1]-o.at(-2)[1])-(o.at(-1)[1]-o.at(-2)[1])*(p[0]-o.at(-2)[0])<=0)o.pop();o.push(p)}o.pop();return o};return{h:[...h(pts),...h(pts.slice().reverse())],col,line}};
+  const box=(x0,x1,y0,y1,z0,z1,col=GEAR)=>hull([x0,x1].flatMap(x=>[y0,y1].flatMap(y=>[z0,z1].map(z=>[x,y,z]))),col);
+  const rod=(a,b,r,col=GEAR)=>cap(a,r,b,r,col);
+  const disc=(c,r,z)=>Array.from({length:28},(_,i)=>[c[0]+r*Math.cos(i/28*TAU),c[1]+r*Math.sin(i/28*TAU),z]);
+  function path(s,more){if(!more)g.beginPath();if(s.h){s.h.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));return g.closePath()}
+    const[[x,y,r],[X,Y,R]]=s.c,d=Math.hypot(X-x,Y-y);if(d<=Math.abs(r-R)+.01){const m=r>R?s.c[0]:s.c[1];return (g.moveTo(m[0]+m[2],m[1]),g.arc(m[0],m[1],m[2],0,TAU))}
+    const a=Math.atan2(Y-y,X-x),b=Math.acos((r-R)/d);g.moveTo(x+r*Math.cos(a+b),y+r*Math.sin(a+b));g.arc(x,y,r,a+b,a-b+TAU);g.arc(X,Y,R,a-b,a+b);g.closePath()}
+  function paint(){items.sort((a,b)=>a.d-b.d);g.lineJoin='round';
+    for(const{segs}of items){g.strokeStyle=LINE;g.lineWidth=1.7;for(const s of segs){path(s);g.stroke()}
+      for(const s of segs){path(s);g.fillStyle=s.col;g.fill()}
+      g.fillStyle='rgba(170,255,246,.17)';g.beginPath();for(const s of segs)if(s.c&&s.c[0][2]>2.6){const q={c:s.c.map(([x,y,r])=>[x-r*.22,y-r*.28,r*.5])};path(q,1)}g.fill()}
+    items=[]}
+  /* barbell: bend bows the ends down */
+  function barbell(c,bend,near,far,mid){
+    const at=z=>[c[0],c[1]-bend*(z/80)**2,z],n=10,b=[];for(let i=0;i<n;i++)b.push(rod(at(lerp(-98,98,i/n)),at(lerp(-98,98,(i+1)/n)),1.5,'#5aa9ad'));add(mid,b);
+    for(const s of[-1,1]){const seg=[];for(const[z,r,col]of s>0?[[62,22.5,'#0e4a7c'],[69,22.5,'#0c3d68'],[76,17,'#156a4c']]:[[-76,17,'#156a4c'],[-69,22.5,'#0c3d68'],[-62,22.5,'#0e4a7c']]){const p=at(z);seg.push([hull([...disc(p,r,z-2.4),...disc(p,r,z+2.4)],col),hull(disc(p,r*.62,z+2.4),'#0a2c4b'),hull(disc(p,4.4,z+2.4),'#5aa9ad')])}
+      seg.forEach((x,i)=>x.forEach((y,j)=>add((s>0?near:far)+i+j*.1,[y])))}
+  }
+  function person(w,q){
+    const k=w.k,{hip,u,f,hands,elbow,feet,knee,dep,hu=u,twist=0}=q,tk=k,at=(t,o=0,z=0)=>V(V(V(hip,u,t*tk),f,o*tk),[0,0,z]);
+    const st=w.tor.map(([t,a,b,o])=>Array.from({length:18},(_,i)=>V(at(t,o+b*Math.sin(i/18*TAU),a*k*Math.cos(i/18*TAU)),f,twist*(t/50)*Math.cos(i/18*TAU)*.7)));
+    const body=[];for(let i=0;i<st.length-1;i++)body.push(hull([...st[i],...st[i+1]],i<1?w.bot:i<2?(w.mid===SKIN?SKIN:w.shirt):i===4?SKIN:w.shirt));
+    const hc=V(V(at(52),hu,20.5*k),f,3*k),hf=unit([hu[1],-hu[0],0]);
+    body.push(cap(at(50),6*k*(w.arm+.1),V(hc,hu,-7*k),4.8*k*(w.arm+.15),SKIN));add(dep.torso,body);
+    const hair=[cap(V(V(hc,hu,2*k),hf,-1.6*k),10*k,V(V(hc,hu,-2*k),hf,-3*k),8.4*k,HAIR)];
+    if(w===WHO.woman){const root=V(V(hc,hu,4*k),hf,-11*k),t=tail||(tail=[0,1,2,3].map(i=>V(root,[-i*2,-i*6,0])));t[0]=root;add(dep.head-.2,t.slice(1).map((p,i)=>cap(t[i],[2.6,4.4,3.6][i]*k,p,[4.4,3.6,1.4][i]*k,HAIR)))}
+    add(dep.head,hair);add(dep.head+.1,[cap(V(V(hc,hf,2.4*k),hu,-1.5*k),8.1*k,V(V(hc,hf,5*k),hu,-6.5*k),5*k*(w.arm*.3+.7),SKIN)]);
+    [1,-1].forEach((s,i)=>{
+      const sh=at(47,0,s*w.sw*k);sh[0]+=twist*s;let el,ha;if(elbow[i].fixed){el=elbow[i].el(sh);ha=elbow[i].ha(el)}else[el,ha]=ik(sh,hands[i],30*k,27*k,elbow[i]);
+      const af=unit(V(V(el,mix(sh,ha,.5),-1),[0,.01,0])),A=w.arm;
+      add(dep.arm[i],[...chain(sh,el,[[0,7.6*A,0],[.45,5.7*A,-.6],[1,4.3*A,0]],af,SKIN,k),...chain(el,ha,[[0,4.4*A,0],[.3,4.9*A,.5],[1,2.9*A,0]],af,SKIN,k),cap(ha,3.7*k*(A*.4+.6),V(ha,unit(V(ha,el,-1)),3*k),3.3*k*(A*.4+.6),SKIN)]);
+      const h=at(0,0,s*w.hw*k),F=feet[i],[kn,an]=F.kn?[F.kn(h),F.an(F.kn(h))]:ik(h,F.p,44*k,43*k,knee[i]);
+      let kf=V(kn,mix(h,an,.5),-1);kf=len(kf)<3?f:unit(kf);const L=w.leg,a=F.a*Math.PI/180,fd=unit([Math.cos(a)*Math.cos(F.out||0),Math.sin(a),Math.sin(F.out||0)*s]),fu=[-Math.sin(a),Math.cos(a),0],q=(x,y)=>V(V(an,fd,x*k),fu,y*k);
+      add(dep.leg[i],[...chain(h,kn,[[0,9.8*L,-1],[.35,9.4*L,1],[.8,6.6*L,.6],[1,6*L,0]],kf,w===WHO.man?[w.thigh,w.thigh,SKIN]:w.thigh,k),...chain(kn,an,[[0,5.9*L,0],[.28,6.5*L,-1.8],[.7,4.2*L,-.6],[1,3.5*L,0]],kf,w.shank,k),cap(q(-5,-4.2),3.8*k,q(15,-5.2),2.8*k,w.shoe),cap(q(-3,-1.5),3.6*k,q(7,-3.6),3.4*k,w.shoe)]);
+    });
+    return hc;
+  }
+  /* one lift: 0 = locked out, 1 = bottom; and how hard the bar bows */
+  function lift(t,T,rest,down,hold){t=(t%T)/T;const up=1-rest-down-hold;
+    if(t<rest)return[.012*Math.sin(t/rest*TAU),.6];t-=rest;if(t<down)return[ease(t/down),.6+1.2*Math.max(0,t/down-.6)];t-=down;if(t<hold)return[1,2.6];
+    const p=(t-hold)/up,q=p<.55?.42*ease(p/.55)+.12*p/.55:.54+.46*ease((p-.55)/.45);return[1-q,2.6-2*p]}
+  const SCENE={
+    squat(w,t){const[s,b]=lift(t,5.2,.22,.33,.04),k=w.k,L=(.07+.6*s),u=[Math.sin(L),Math.cos(L),0],f=[u[1],-u[0],0],hip=[lerp(-1,-29,s)*k,lerp(93.5,47,s)*k,0];
+      const bar=V(V(hip,u,51*k),f,-9.5*k);bar[2]=0;
+      add(-90,[box(-62,62,-3,0,-96,96,'#06202a')]);barbell(bar,b*1.3,40,-60,-6);
+      const hz=(w.sw+17)*k;person(w,{hip,u,f,hu:unit(mix(u,[.12,1,0],.65)),hands:[1,-1].map(z=>V(bar,[1.5,0,z*hz])),elbow:[[-.5,-1,.25],[-.5,-1,-.25]],feet:[1,-1].map(z=>({p:[0,8*k,z*17*k],a:0,out:.35})),knee:[[1,.15,.42],[1,.15,-.42]],dep:{torso:0,head:1,arm:[6,-8],leg:[5,-10]}})},
+    bench(w,t){const[s,b]=lift(t,4.6,.2,.36,.06),k=w.k,sw=w.sw*k,hz=sw+17*k,reach=Math.sqrt((56.4*k)**2-(hz-sw)**2),hip=[20,53,0],u=unit([-1,.05,0]),f=[u[1],-u[0],0],sh=V(hip,u,47*k);
+      const bar=[lerp(sh[0]+2,sh[0]+13*k,s),lerp(sh[1]+reach,sh[1]+15*k,s),0];
+      add(-90,[box(-80,66,-3,0,-70,70,'#06202a')]);
+      for(const z of[-46,46])add(z<0?-70:-20,[rod([-58,0,z],[-58,96,z],2.4),rod([-70,1,z],[-40,1,z],2.2),rod([-58,92,z],[-50,92,z],2),rod([-50,92,z],[-50,98,z],2)]);
+      add(-72,[rod([-58,30,-46],[-58,30,46],2)]);
+      add(-12,[rod([-46,0,-14],[-46,38,0],2.4),rod([-46,0,14],[-46,38,0],2.4),rod([14,0,-14],[14,38,0],2.4),rod([14,0,14],[14,38,0],2.4)]);add(-11,[box(-66,26,37,42,-13,13,'#0d3c5c')]);
+      barbell(bar,b,40,-60,8);
+      person(w,{hip,u,f,hands:[1,-1].map(z=>V(bar,[0,-1,z*hz])),elbow:[[.45,-.7,.75],[.45,-.7,-.75]],feet:[1,-1].map(z=>({p:[50*k+4,8*k,z*21*k],a:0,out:.3})),knee:[[.5,1,.3],[.5,1,-.3]],dep:{torso:0,head:-1,arm:[10,-5],leg:[4,-14]}})},
+    run(w,t){const T=.86,p=t/T,k=w.k,R=Math.PI/180,D=13,L=.12,u=[Math.sin(L),Math.cos(L),0],f=[u[1],-u[0],0],hip=[-6,D+(88.5+2.8*Math.cos(2*TAU*(p-.43)))*k,0];
+      add(-90,[box(-78,74,0,5,-27,27),box(-74,56,5,11,-23,23,'#06202a')]);const m=[];for(let i=0;i<7;i++){const x=54-((t*150+i*18.3)%128);m.push(hull([[x,11.2,-21],[x,11.2,21],[x-1.2,11.2,21],[x-1.2,11.2,-21]],'#3f8f92'))}items.push({d:-89,segs:[],belt:m});
+      for(const z of[-25,25])add(z<0?-60:30,[rod([62,8,z],[74,104,z],2.6),rod([72,88,z],[34,84,z],2.1)]);add(-20,[hull([[70,100,-25],[70,100,25],[78,102,25],[78,102,-25],[66,118,-25],[66,118,25],[74,120,25],[74,120,-25]],'#0d3c5c')]);
+      const ph=[p,p+.5],feet=ph.map((q,i)=>{const z=(i?-1:1)*(w.hw-2)*k,x=(q%1+1)%1,th=curve(THIGH,x)*R,kn=th-curve(KNEE,x)*R,a=curve(FOOT,x),h=[hip[0],hip[1],z],K=V(h,[Math.sin(th),-Math.cos(th),0],44*k),A=V(K,[Math.sin(kn),-Math.cos(kn),0],43*k);
+        const ar=a*R,low=y=>Math.max(5*Math.sin(ar)*-1*-1+4.2*Math.cos(ar)+3.8,-15*Math.sin(ar)+5.2*Math.cos(ar)+2.8)*k,fl=D+low(),st=x<.34?1:x<.42?ease((.42-x)/.08):x>.93?ease((x-.93)/.07):0;A[1]=Math.max(fl,lerp(A[1],fl,st));return{p:A,a}});
+      const arm=ph.map((q,i)=>{const s=i?-1:1,a=(-10-40*Math.cos(TAU*(q-.85)))*R,e=a+(96+14*Math.cos(TAU*(q-.35)))*R;return{fixed:1,el:h=>V(h,unit([Math.sin(a),-Math.cos(a),s*.16]),30*k),ha:h=>V(h,unit([Math.sin(e),-Math.cos(e),-s*.3]),27*k)}});
+      person(w,{hip,u,f,hu:[.05,.999,0],twist:-4.5*Math.cos(TAU*(p-.85)),elbow:arm,feet,knee:[[1,.2,0],[1,.2,0]],dep:{torso:0,head:1,arm:[6,-8],leg:[5,-10]}})}
+  };
+  const paintAll=()=>{const belt=items.find(i=>i.belt);if(belt){const rest=items.filter(i=>i.d>belt.d);items=items.filter(i=>i.d<belt.d);paint();g.globalAlpha*=.6;for(const b of belt.belt){path(b);g.fillStyle=b.col;g.fill()}g.globalAlpha/=.6;items=rest}paint()};
+  return{size(w,h,r){W=w;H=h;S=r;cv.width=Math.round(w*r);cv.height=Math.round(h*r)},reset(){tail=null},
+    draw(kind,who,t,alpha=1){
+      const dt=Math.min(.05,Math.max(.001,t-last));last=t;
+      if(tail){tail.v=tail.v||tail.map(()=>[0,0,0]);for(let i=1;i<4;i++){const v=tail.v[i];v[1]-=520*dt;for(let j=0;j<3;j++){v[j]*=1-3.2*dt;const o=tail[i][j];tail[i][j]+=v[j]*dt;v['o'+j]=o}let d=V(tail[i],tail[i-1],-1);if(i===1&&kind!=='bench'&&d[0]>-3)d[0]=-3;const n=V(tail[i-1],unit(d),6.5);if(kind==='bench'&&n[1]<48)n[1]=48;tail[i]=n;for(let j=0;j<3;j++)v[j]=Math.max(-160,Math.min(160,(n[j]-v['o'+j])/dt))}}
+      const s=Math.min(W/212,H/224)*S;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,cv.width,cv.height);g.setTransform(s,0,0,s,cv.width/2,cv.height-24*s);g.globalAlpha=alpha;SCENE[kind](WHO[who],t);paintAll()}}
+}})();
+
+/* one person, one exercise, about half a minute, then someone else */
+const gymC=$('gym'),gym=GYM(gymC),calm=matchMedia('(prefers-reduced-motion:reduce)'),SHOW=27;
+let gk='',gw='',g0=0,gl=0,gr=0,gsz='';
+function gymNext(now){let k,w;do{k=['squat','bench','run'][Math.random()*3|0];w=Math.random()<.5?'man':'woman'}while(k===gk);gk=k;gw=w;g0=now;gym.reset()}
+function gymFrame(now){gr=requestAnimationFrame(gymFrame);if(now-gl<32)return;gl=now;let t=(now-g0)/1000;if(!gk||t>SHOW){gymNext(now);t=0}gym.draw(gk,gw,t,Math.max(0,Math.min(1,t/1.4,(SHOW-t)/1.4)))}
+function gymSize(){const m=$('today').getBoundingClientRect();if(!m.width)return;const w=isW?$('gym').parentNode.clientWidth-28:m.width,h=isW?Math.min(230,innerHeight*.45):Math.min(400,innerHeight*.47);
+  if(!isW)gymC.style.left=m.left+'px';else gymC.style.left='';gymC.style.width=w+'px';gymC.style.height=h+'px';const k=[w|0,h|0].join();if(k!==gsz){gsz=k;gym.size(w,h,Math.min(1.5,devicePixelRatio||1));if(calm.matches)gymStill()}}
+function gymStill(){if(!gk)gymNext(0);gym.draw(gk,gw,gk==='run'?.25:1.4)}
+function gymSync(){const v=S.gym&&view==='today';gymC.hidden=!v;cancelAnimationFrame(gr);if(!v)return;gymSize();if(calm.matches)gymStill();else gr=requestAnimationFrame(gymFrame)}
+addEventListener('resize',()=>{if(!gymC.hidden)gymSize()});calm.addEventListener('change',()=>gymSync());
+
 /* ---------- active reminder ---------- */
 let nextAt=ls.get('next',0);
 const setNext=min=>{nextAt=Date.now()+min*6e4;ls.set('next',nextAt)};
@@ -467,6 +600,7 @@ const within=(n=hhmm())=>S.from===S.to||(S.from<S.to?n>=S.from&&n<S.to:n>=S.from
 const clock=ms=>new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
 function reminderUI(s){
   $('sw').innerHTML=ic(S.on?'bell':'belloff')+`<span>Active reminder<small>${S.on?'On, every '+S.every+' minutes':'A soft sound that asks how it is going'}</small></span><u></u>`;
+  $('gsw').innerHTML=ic('barbell')+`<span>Gym animation<small>${S.gym?'Training quietly behind your todos':'Off'}</small></span><u></u>`;$('gsw').setAttribute('aria-checked',S.gym);gymSync();
   $('sw').setAttribute('aria-checked',S.on);$('wBell').setAttribute('aria-checked',S.on);$('wBell').innerHTML=ic(S.on?'bell':'belloff');$('opt').hidden=!S.on;
   for(const k of['every','from','to','tone','vol'])if(document.activeElement!==$(k))$(k).value=S[k];
   const mute=S.on&&ac?.state!=='running';
@@ -474,7 +608,7 @@ function reminderUI(s){
 }
 function setS(c){save('settings',{...S,...c});render()}
 async function flip(){const v=!S.on;audio();if(v){setNext(S.every);ring();if(inApp)desk.permissions?.request?.(['notifications']).catch(()=>{})}else $('ask').hidden=true;setS({on:v});if(isW)say(v?`Reminder on, every ${S.every} minutes.`:'Reminder off.'),stat()}
-$('sw').onclick=$('wBell').onclick=flip;
+$('sw').onclick=$('wBell').onclick=flip;$('gsw').onclick=()=>setS({gym:!S.gym});
 $('every').innerHTML=[10,15,20,30,45,60,90,120].map(m=>`<option value="${m}">${m<60?m+' minutes':m===60?'hour':m/60+' hours'}</option>`).join('');
 $('tone').innerHTML=Object.entries(TONES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
 $('every').onchange=e=>{setNext(+e.target.value);setS({every:+e.target.value})};
@@ -512,7 +646,7 @@ function commit(){
   const id=Object.keys(items).find(k=>!before.has(k));toast('Added "'+(v.length>40?v.slice(0,38)+'…':v)+'"',()=>save(id,null));
 }
 async function endMic(){clearTimeout(quiet);await dic.stop().catch(()=>{});commit()}
-const WHY={not_granted:'The microphone is off for this app. You can allow it from the address bar or your browser settings.',rate_limited:'Dictation is busy. Try again in a moment.',upstream_error:'Dictation stopped working. Try again in a moment.'};
+const WHY={unheard:'Nothing was heard. Tap the microphone to try again, or type your todo.',keyboard:'Dictation is not available here. Use the microphone key on your keyboard instead.',not_granted:'The microphone is off for this app. You can allow it from the address bar or your browser settings.',rate_limited:'Dictation is busy. Try again in a moment.',upstream_error:'Dictation stopped working. Try again in a moment.'};
 async function dictation(){
   $('mic').innerHTML=ic('mic');
   dic=await window.claude?.use?.('dictation').catch(()=>null)||null;if(!dic)return micFallback();

@@ -222,12 +222,12 @@ aside{margin-bottom:24px}.stat{grid-template-columns:minmax(0,150px) 1fr;column-
 </div></aside>
 <main>
   <section id="today">
-    <form class="add cor" id="addF"><input id="addI" maxlength="300" autocomplete="off" placeholder="Add a todo for today" aria-label="Add a todo for today"><button type="button" id="mic" aria-label="Dictate a todo" title="Dictate a todo" aria-pressed="false" hidden></button><button aria-label="Add todo" id="addB"></button></form>
+    <form class="add cor" id="addF"><input id="addI" maxlength="300" enterkeyhint="done" autocomplete="off" placeholder="Add a todo for today" aria-label="Add a todo for today"><button type="button" id="mic" aria-label="Dictate a todo" title="Dictate a todo" aria-pressed="false" hidden></button><button aria-label="Add todo" id="addB"></button></form>
     <ul id="list"></ul>
     <div class="empty" id="empty" hidden><b id="eT">Nothing on the list yet</b><span id="eS">Add your first todo above. The dial fills up as you tick them off.</span></div>
     <div id="later"></div>
   </section>
-  <section id="past" hidden><input class="find" id="find" type="search" placeholder="Search past todos" aria-label="Search past todos"><div id="days"></div><button class="link" id="more" hidden>Show older days</button></section>
+  <section id="past" hidden><input class="find" id="find" type="search" enterkeyhint="search" placeholder="Search past todos" aria-label="Search past todos"><div id="days"></div><button class="link" id="more" hidden>Show older days</button></section>
   <p class="note" id="sync" hidden></p>
 </main>
 <section class="rem" id="rem">
@@ -449,10 +449,17 @@ function toggle(id){
 let tm;
 function toast(t,undo){const e=$('toast');e.firstChild.textContent=t;e.hidden=false;clearTimeout(tm);tm=setTimeout(()=>e.hidden=true,6000);e.lastChild.onclick=()=>{undo();e.hidden=true;render()}}
 function add(text,icon){const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);save(id,{id,text,icon:icon||guess(text),day,done:false,doneDay:null,doneAt:null,at:Date.now()})}
-$('addF').onsubmit=e=>{e.preventDefault();if(mic?.live)return micEnd();audio();const v=$('addI').value.trim();if(!v)return;add(v);$('addI').value='';flashMsg='';render();if(isW)$('list').lastChild?.scrollIntoView({block:'nearest'})};
+/* On touch screens the keyboard closes on return, on a tap outside the field and on a swipe. iOS keeps it open while a field has focus,
+   and can leave it stranded if a focused field is removed, so let go of the focus first. */
+const touch=matchMedia('(any-pointer:coarse)'),isField=e=>e?.matches?.('input:not([type=range]):not([type=time])');
+function kbd(){const go=()=>{const a=document.activeElement;if(isField(a))a.blur()};go();setTimeout(go,60)}
+const away=e=>{if(isField(document.activeElement)&&!isField(e.target)&&!e.target.closest?.('#addF'))kbd()};
+addEventListener('touchmove',away,{passive:true});addEventListener('touchend',away,{passive:true});
+$('find').addEventListener('keydown',e=>{if(e.key==='Enter')kbd()});
+$('addF').onsubmit=e=>{e.preventDefault();if(touch.matches)kbd();if(mic?.live)return micEnd();audio();const v=$('addI').value.trim();if(!v)return;add(v);$('addI').value='';flashMsg='';render();if(isW)$('list').lastChild?.scrollIntoView({block:'nearest'})};
 function edit(id){
-  const e=rows.get(id),t=items[id],x=e.querySelector('.tx'),i=document.createElement('input');editing=id;i.value=t.text;i.maxLength=300;i.setAttribute('aria-label','Edit todo');x.hidden=true;x.after(i);i.focus();
-  let fin=false;const end=k=>{if(fin)return;fin=true;const v=i.value.trim();editing=null;i.remove();x.hidden=false;if(k&&v&&v!==t.text&&items[id])put(t,{text:v,icon:t.icon===guess(t.text)?guess(v):t.icon});render()};
+  const e=rows.get(id),t=items[id],x=e.querySelector('.tx'),i=document.createElement('input');editing=id;i.value=t.text;i.maxLength=300;i.enterKeyHint='done';i.setAttribute('aria-label','Edit todo');x.hidden=true;x.after(i);i.focus();
+  let fin=false;const end=k=>{if(fin)return;fin=true;const v=i.value.trim();editing=null;i.blur();i.remove();x.hidden=false;if(k&&v&&v!==t.text&&items[id])put(t,{text:v,icon:t.icon===guess(t.text)?guess(v):t.icon});render()};
   i.onblur=()=>end(true);i.onkeydown=v=>{if(v.key==='Enter'&&!v.isComposing)end(true);if(v.key==='Escape')end(false)}}
 let closePick=()=>{};
 function pop(btn,cls,html,act){

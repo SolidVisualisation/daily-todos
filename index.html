@@ -264,6 +264,8 @@ const ls={get(k,f){try{return JSON.parse(localStorage.getItem('todos.'+k))??f}ca
 const DEF={id:'settings',kind:'settings',on:false,every:45,from:'08:00',to:'21:00',tone:'chime',vol:55,gym:true};
 let server=ls.get('cache',{}),pend=ls.get('pending',{}),items={},S={...DEF};
 let col=null,busy=new Set,day=key(),view='today',wide=30,hold=new Set,editing=null,desk=null,isW=false,inApp=false,loaded=false;
+// The reminder is off whenever the app opens. Only a switch between widget and full view, which reloads the window, carries it over.
+let remOn=Date.now()-ls.get('handoff',0)<60000;ls.set('handoff',0);
 const clean=o=>o&&typeof o==='object';
 function merge(){
   items={};S={...DEF};
@@ -272,6 +274,7 @@ function merge(){
     if(id==='settings')S={...DEF,...o};
     else if(typeof o.text==='string'&&/^\d{4}-\d\d-\d\d$/.test(o.day))items[id]={...o,id};
   }
+  S.on=remOn;
 }
 function save(id,o){pend[id]=o;ls.set('pending',pend);merge();flush(id)}
 async function flush(id){
@@ -446,7 +449,7 @@ function toggle(id){
 let tm;
 function toast(t,undo){const e=$('toast');e.firstChild.textContent=t;e.hidden=false;clearTimeout(tm);tm=setTimeout(()=>e.hidden=true,6000);e.lastChild.onclick=()=>{undo();e.hidden=true;render()}}
 function add(text,icon){const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);save(id,{id,text,icon:icon||guess(text),day,done:false,doneDay:null,doneAt:null,at:Date.now()})}
-$('addF').onsubmit=e=>{e.preventDefault();if(micOn&&dic)return endMic();audio();const v=$('addI').value.trim();if(!v)return;add(v);$('addI').value='';flashMsg='';render();if(isW)$('list').lastChild?.scrollIntoView({block:'nearest'})};
+$('addF').onsubmit=e=>{e.preventDefault();if(mic?.live)return micEnd();audio();const v=$('addI').value.trim();if(!v)return;add(v);$('addI').value='';flashMsg='';render();if(isW)$('list').lastChild?.scrollIntoView({block:'nearest'})};
 function edit(id){
   const e=rows.get(id),t=items[id],x=e.querySelector('.tx'),i=document.createElement('input');editing=id;i.value=t.text;i.maxLength=300;i.setAttribute('aria-label','Edit todo');x.hidden=true;x.after(i);i.focus();
   let fin=false;const end=k=>{if(fin)return;fin=true;const v=i.value.trim();editing=null;i.remove();x.hidden=false;if(k&&v&&v!==t.text&&items[id])put(t,{text:v,icon:t.icon===guess(t.text)?guess(v):t.icon});render()};
@@ -607,7 +610,7 @@ function reminderUI(s){
   $('rnote').textContent=!S.on?'':(!s.n?'Waiting for a todo to ask about.':!s.l?'All done, so it stays quiet.':!within()||!within(hhmm(new Date(nextAt)))?`Quiet outside ${S.from} to ${S.to}.`:`Next check-in at ${clock(nextAt)}.`)+(mute?' Click anywhere once to allow sound.':' Keep the app open to hear it.');
 }
 function setS(c){save('settings',{...S,...c});render()}
-async function flip(){const v=!S.on;audio();if(v){setNext(S.every);ring();if(inApp)desk.permissions?.request?.(['notifications']).catch(()=>{})}else $('ask').hidden=true;setS({on:v});if(isW)say(v?`Reminder on, every ${S.every} minutes.`:'Reminder off.'),stat()}
+async function flip(){const v=remOn=!S.on;window.__rem(v);audio();if(v){setNext(S.every);ring();if(inApp)desk.permissions?.request?.(['notifications']).catch(()=>{})}else $('ask').hidden=true;setS({on:v});if(isW)say(v?`Reminder on, every ${S.every} minutes.`:'Reminder off.'),stat()}
 $('sw').onclick=$('wBell').onclick=flip;$('gsw').onclick=()=>setS({gym:!S.gym});
 $('every').innerHTML=[10,15,20,30,45,60,90,120].map(m=>`<option value="${m}">${m<60?m+' minutes':m===60?'hour':m/60+' hours'}</option>`).join('');
 $('tone').innerHTML=Object.entries(TONES).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');
@@ -636,42 +639,67 @@ setInterval(()=>{
 },5000);
 addEventListener('pointerdown',()=>{if(S.on&&ac?.state!=='running'){audio();setTimeout(render,200)}});
 
+window.__onRem=v=>{remOn=S.on=v;if(!v)$('ask').hidden=true;render()};
+
 /* ---------- dictation: speak, pause, and the todo is added ---------- */
-let dic=null,heard='',micOn=false,quiet;
-const WINH='Press Windows + H to speak your todo, then Enter.';
-function micSet(v){micOn=v;$('mic').setAttribute('aria-pressed',v);$('mic').setAttribute('aria-label',v?'Stop and add':'Dictate a todo');$('addI').placeholder=v?'Listening. Say your todo, then pause':isW?'Add a todo':'Add a todo for today'}
-function commit(){
-  clearTimeout(quiet);let v=heard.trim().replace(/[.\u3002]+$/,'');heard='';if(!v)return;
+/* Every state has a time limit, so listening always ends by itself, whatever the speech service does. */
+let dic=null,mic=null; // mic: the running session {live, heard, part, timer}
+const WINH='Press Windows + H to speak your todo, then Enter.',TYPE=matchMedia('(pointer:coarse)').matches?' You can also use the microphone on your keyboard.':' You can type it instead.';
+const LIMIT={start:20000,silence:8000,partial:2500,final:1500,stop:1500};
+function micSet(v,t){$('mic').setAttribute('aria-pressed',v);$('mic').setAttribute('aria-label',v?'Stop and add':'Dictate a todo');$('addI').placeholder=v?t||'Listening. Say your todo, then pause':isW?'Add a todo':'Add a todo for today'}
+const micSay=t=>{say(t,7000);stat()};
+function commit(text){
+  let v=text.trim().replace(/[.\u3002]+$/,'');if(!v)return;
   v=(v[0].toUpperCase()+v.slice(1)).slice(0,300);const before=new Set(Object.keys(items));add(v);$('addI').value='';flashMsg='';render();
   const id=Object.keys(items).find(k=>!before.has(k));toast('Added "'+(v.length>40?v.slice(0,38)+'…':v)+'"',()=>save(id,null));
 }
-async function endMic(){clearTimeout(quiet);await dic.stop().catch(()=>{});commit()}
-const WHY={unheard:'Nothing was heard. Tap the microphone to try again, or type your todo.',keyboard:'Dictation is not available here. Use the microphone key on your keyboard instead.',not_granted:'The microphone is off for this app. You can allow it from the address bar or your browser settings.',rate_limited:'Dictation is busy. Try again in a moment.',upstream_error:'Dictation stopped working. Try again in a moment.'};
+const micText=m=>(m.heard+(m.part?' '+m.part.trim():'')).trim();
+function micArm(ms,f){clearTimeout(mic.timer);mic.timer=setTimeout(f,ms)}
+/* the button lets go at once; the last words get a moment to arrive */
+async function micEnd(why='',keep=true,stopped=false){
+  const m=mic;if(!m?.live)return;m.live=false;clearTimeout(m.timer);micSet(false);
+  if(!stopped)await Promise.race([Promise.resolve().then(()=>dic?.stop()).catch(()=>{}),new Promise(r=>setTimeout(r,LIMIT.stop))]);
+  if(mic===m)mic=null;const t=micText(m);
+  if(keep&&t&&t!==m.base)commit(t);else if(keep&&m.base)$('addI').value=m.base;
+  if(why)micSay(why);
+}
+function micStart(){
+  if(mic)return;const base=$('addI').value.trim();mic={live:true,base,heard:base,part:'',timer:0};const m=mic;
+  micSet(true,'Starting the microphone');micArm(LIMIT.start,()=>micEnd('The microphone did not start.'+TYPE));
+  let p;try{p=Promise.resolve(dic.start())}catch(e){p=Promise.reject(e)}
+  p.catch(e=>{if(mic===m)micEnd(e?.code==='stopped'?'':(WHY[e?.code]||'Dictation is not working here.')+TYPE,true,true)});
+}
+const WHY={unheard:'I did not hear anything.',keyboard:'Dictation is not available here.',not_granted:'The microphone is off for this app. You can allow it from the address bar or your browser settings.',dismissed:'The microphone was not allowed.',rate_limited:'Dictation is busy right now.',unavailable:'Dictation is not available here.',upstream_error:'Dictation stopped working.'};
 async function dictation(){
   $('mic').innerHTML=ic('mic');
   dic=await window.claude?.use?.('dictation').catch(()=>null)||null;if(!dic)return micFallback();
   $('mic').hidden=false;
-  dic.onState(({state,reason})=>{micSet(state==='starting'||state==='listening');
-    if(state==='idle'){if(reason!=='stopped')commit();if(reason==='unavailable'){dic=null;$('mic').hidden=true;micFallback()}if(WHY[reason]){say(WHY[reason],6000);stat()}}});
-  dic.onPartial(({text})=>{if(!text||!micOn)return;clearTimeout(quiet);$('addI').value=(heard+' '+text).trim()});
-  dic.onFinal(({text})=>{heard+=text;$('addI').value=heard.trim();clearTimeout(quiet);if(micOn)quiet=setTimeout(endMic,1500)});
+  const quietEnd=()=>micEnd(micText(mic)===mic.base?'I did not hear anything.'+TYPE:'');
+  dic.onState(({state,reason})=>{if(!mic?.live)return;
+    if(state==='listening'){micSet(true);if(!mic.part&&mic.heard===mic.base)micArm(LIMIT.silence,quietEnd)}
+    if(state==='idle')micEnd(WHY[reason]?WHY[reason]+TYPE:micText(mic)===mic.base&&reason!=='stopped'&&reason!=='viewer_stopped'?'I did not hear anything.'+TYPE:'',true,true);
+    if(state==='idle'&&reason==='unavailable'){dic=null;$('mic').hidden=true;micFallback()}});
+  dic.onPartial(({text})=>{if(!mic)return;if(!text)return;if(mic.live&&text!==mic.part)micArm(LIMIT.partial,quietEnd);mic.part=text;if(mic.live)$('addI').value=micText(mic)});
+  dic.onFinal(({text})=>{if(!mic)return;mic.heard+=(mic.heard&&!/^\s/.test(text)?' ':'')+text;mic.part='';if(mic.live){$('addI').value=mic.heard.trim();micArm(LIMIT.final,quietEnd)}});
 }
 async function micFallback(){const p=inApp&&await desk.os?.platform().catch(()=>'');if(!dic&&p==='win32')$('mic').hidden=false}
 $('mic').onclick=()=>{
   if(!dic){$('addI').focus();say(WINH,9000);return stat()}
-  if(micOn)return endMic();
-  heard=$('addI').value.trim();dic.start().catch(()=>{});
+  mic?micEnd():micStart();
 };
-$('addI').addEventListener('input',()=>{if(micOn&&dic){heard='';clearTimeout(quiet);dic.stop().catch(()=>{})}});
+$('addI').addEventListener('input',()=>{if(mic?.live)micEnd('',false)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&mic?.live){const b=mic.base;micEnd('',false);$('addI').value=b}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mic?.live)micEnd()});
 
 /* ---------- widget and desktop app ---------- */
 const WIN={frame:false,alwaysOnTop:true,dragHeight:0,width:340,height:480,minWidth:300,minHeight:320,backgroundColor:'#030a0e'},FULL={width:1080,height:800,minWidth:360,minHeight:480,backgroundColor:'#020507'};
 function mode(w){isW=w;if(w)view='today';document.body.classList.toggle('wg',w);document.body.classList.toggle('desk',w&&inApp);$('addI').placeholder=w?'Add a todo':'Add a todo for today';dialKey='';rows.forEach(e=>e.classList.remove('enter'));render()}
 async function go(w){
   closePick();
+  if(remOn&&inApp)ls.set('handoff',Date.now());
   if(!inApp){location.hash=w?'widget':'';return mode(w)}
-  try{const r=await desk.window.setOptions(w?WIN:FULL);if(r.applied==='next_open'){say('Close and reopen the app to switch.',6000);stat()}else if(!r.reloading)mode(w)}
-  catch(e){say(/^EPERM/.test(e?.message)?'Allow the floating window in the app\'s permissions to use the widget.':'The widget could not open. Try again in a moment.',6000);if(/^EPERM/.test(e?.message))desk.permissions.manage().catch(()=>{});stat()}
+  try{const r=await desk.window.setOptions(w?WIN:FULL);if(r.applied==='next_open'){say('Close and reopen the app to switch.',6000);stat()}else if(!r.reloading){ls.set('handoff',0);mode(w)}}
+  catch(e){ls.set('handoff',0);say(/^EPERM/.test(e?.message)?'Allow the floating window in the app\'s permissions to use the widget.':'The widget could not open. Try again in a moment.',6000);if(/^EPERM/.test(e?.message))desk.permissions.manage().catch(()=>{});stat()}
 }
 $('toW').innerHTML=ic('widget')+'Widget';$('wFull').innerHTML=ic('expand');$('wMin').innerHTML=ic('minus');$('addB').innerHTML=ic('plus');
 $('toW').onclick=()=>go(true);$('wFull').onclick=()=>go(false);$('wMin').onclick=()=>desk.window.hide().catch(()=>{});
@@ -688,7 +716,7 @@ async function desktop(){
   const paint=s=>{b.hidden=!(s==='available'||(s==='installed'&&desk.install.open));b.textContent=s==='installed'?'Open app':'Install as app';b.dataset.s=s;if(s==='installed')$('wtext').textContent='Installed. In the app, press Widget to float it on your desktop.'};paint(st);
   b.onclick=()=>desk.install[b.dataset.s==='installed'?'open':'request']().then(r=>{if(r==='installed')paint(r);if(r==='failed')$('wtext').textContent='The install did not go through. Try again.'},()=>{$('wtext').textContent='The install did not go through. Try again.'});
 }
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({draft:$('addI').value,view}));hot?.ready?.(d=>{if(d?.draft&&!$('addI').value)$('addI').value=d.draft;if(d?.view==='past'){view='past';render()}});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({draft:$('addI').value,view,rem:remOn}));hot?.ready?.(d=>{if(d?.draft&&!$('addI').value)$('addI').value=d.draft;if(d?.rem){remOn=S.on=true;render()}if(d?.view==='past'){view='past';render()}});
 if(S.on&&!nextAt)setNext(S.every);
 merge();mode(location.hash==='#widget');connect();desktop();dictation();
 }

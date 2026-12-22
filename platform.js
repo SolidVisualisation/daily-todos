@@ -39,6 +39,7 @@ const db = { collection: () => ({
 
 /* ---------- dictation: the browser's own speech recognition ---------- */
 // Phones often send no result, no final result or no end event, so every wait here has a time limit.
+// They run just under the app's own limits, so that this side can tell why listening ended.
 const TOUCH = matchMedia('(pointer:coarse)').matches;
 const sounds = new Set;
 if (TOUCH && window.AudioContext) window.AudioContext = class extends AudioContext { constructor(...a) { super(...a); sounds.add(this); } };
@@ -69,7 +70,7 @@ function dictation() {
     s.stop = () => { reason = 'stopped'; wrapUp(); };
     const cap = setTimeout(wrapUp, 60000);
     r.lang = navigator.language; r.continuous = !TOUCH; r.interimResults = true;
-    r.onstart = () => { onS({ state: 'listening' }); wait(8000, wrapUp); };
+    r.onstart = () => { onS({ state: 'listening' }); wait(6500, wrapUp); };
     r.onresult = e => {
       part = '';
       for (let i = finals; i < e.results.length; i++) {
@@ -83,7 +84,7 @@ function dictation() {
     r.onerror = e => { reason = WHY[e.error] || reason; if (reason !== 'stopped') wait(500, finish); };
     r.onend = finish;
     onS({ state: 'starting' });
-    wait(20000, finish); // time to answer the permission question
+    wait(19000, finish); // time to answer the permission question
     sounds.forEach(a => a.suspend().catch(() => {})); // on iPhone, playing sound can silence the microphone
     cur = s;
     try { r.start(); } catch { reason = 'upstream_error'; finish(); }
@@ -103,6 +104,10 @@ let float = null;
 const floating = () => !!float && !float.closed;
 // The widget does the check-ins while it is open, so the sound does not play twice.
 window.__quiet = () => !inWidget && floating();
+// The reminder switch is kept the same in the app and its widget. It is not saved, so it is off on a fresh start.
+const rem = new BroadcastChannel('daily-todos-reminder');
+window.__rem = v => rem.postMessage(v);
+rem.onmessage = e => window.__onRem?.(e.data);
 async function openWidget() {
   if (floating()) return float.focus();
   if (!PIP) {
@@ -122,6 +127,7 @@ async function openWidget() {
 }
 function closeWidget() {
   if (!host || host.closed) return location.replace('./');
+  localStorage.removeItem('todos.handoff'); // the main window is already in step
   host.focus();
   (parent !== window ? parent : window).close();
 }

@@ -25,6 +25,7 @@ public static string At(int x,int y){P p;p.x=x;p.y=y;return T(GetAncestor(Window
 }
 '@
 [void][U]::SetProcessDPIAware()
+$c="$c".Replace('m','-')
 switch($cmd){
  'shot'{$s=[Windows.Forms.SystemInformation]::VirtualScreen;$m=New-Object Drawing.Bitmap $s.Width,$s.Height;$g=[Drawing.Graphics]::FromImage($m);$g.CopyFromScreen($s.Location,[Drawing.Point]::Empty,$s.Size);$m.Save($a)}
  'min'{[U]::Min()}

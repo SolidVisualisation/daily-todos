@@ -61,10 +61,13 @@ try {
     sh('Stop-Process -Name notepad -Force'); await zz(1000);
   });
   await step('mouse', async () => {
-    let r = wid().r; ps('drag', r[0] + 80, r[1] + 25, -300, 120); await zz(800); let q = wid().r;
+    let r = wid().r;
+    await w.evaluate(() => { window.__d = []; for (const t of ['mousedown', 'mouseup', 'pointercancel']) addEventListener(t, e => __d.push(t + ' ' + e.target.tagName + ' ' + e.clientX + ',' + e.clientY), true); });
+    say('under mouse: ' + ps('at', r[0] + 80, r[1] + 25));
+    say('drag out: ' + ps('drag', r[0] + 80, r[1] + 25, 'm300', 120)); await zz(800); say('events ' + await w.evaluate(() => __d.join(' | '))); let q = wid().r;
     ok('drag by heading', Math.abs(q[0] - r[0] + 300) < 12 && Math.abs(q[1] - r[1] - 120) < 12 && q[2] === r[2], r + ' -> ' + q);
-    ps('drag', q[0] + q[2] - 2, q[1] + q[3] - 2, 60, 50); await zz(800); let z = wid().r;
-    ok('resize by corner', Math.abs(z[2] - q[2] - 60) < 12 && Math.abs(z[3] - q[3] - 50) < 12, q + ' -> ' + z);
+    ps('drag', q[0] + q[2] - 2, q[1] + q[3] - 2, 20, 50); await zz(800); let z = wid().r;
+    ok('resize by corner', Math.abs(z[2] - q[2] - 20) < 12 && Math.abs(z[3] - q[3] - 50) < 12, q + ' -> ' + z);
     const b = await w.$eval('#addI', e => { const r = e.getBoundingClientRect(); return [(r.x + 40) * devicePixelRatio, (r.y + r.height / 2) * devicePixelRatio]; });
     ps('click', z[0] + 4 + b[0] | 0, z[1] + 4 + b[1] | 0); await zz(400); ps('type', 'Typed with real keys{ENTER}'); await zz(1000);
     ok('real click and typing', (await texts(w)).includes('Typed with real keys'), await texts(w));

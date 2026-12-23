@@ -12,8 +12,8 @@ const wins = () => ps('wins').split(/\r?\n/).map(l => { const [t, c, r, m] = l.s
 const wid = () => wins().find(w => w.t === 'Daily Todos widget'), ful = () => wins().find(w => w.t === 'Daily Todos');
 const EXE = process.env.LOCALAPPDATA + '\\Programs\\Daily Todos\\Daily Todos.exe';
 const start = (...a) => spawn(EXE, a, { detached: true, stdio: 'ignore', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=9222' } }).unref();
-let br;
-const attach = async () => { for (let i = 0; i < 40; i++) { try { br = await chromium.connectOverCDP('http://127.0.0.1:9222'); return; } catch { await zz(500); } } throw Error('no CDP'); };
+let br, last;
+const attach = async () => { for (let i = 0; i < 40; i++) { try { br = await chromium.connectOverCDP('http://127.0.0.1:9222'); return; } catch (e) { last = e; await zz(500); } } throw Error('no CDP ' + last + sh("(Invoke-WebRequest -UseBasicParsing http://127.0.0.1:9222/json/version).Content; (Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | select -First 1).CommandLine")); };
 const page = async h => { for (let i = 0; i < 40; i++) { const p = br.contexts().flatMap(c => c.pages()).find(p => p.url().startsWith('https://daily') && p.url().endsWith('#widget') === (h === 'w')); if (p) return p; await zz(250); } };
 const kill = async () => { sh("Stop-Process -Name 'Daily Todos' -Force"); await zz(3000); };
 const RUN = "(Get-ItemProperty HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run).DailyTodos";
@@ -24,7 +24,7 @@ try {
   execFileSync('Daily-Todos-Setup.exe', ['/S']);
   ok('installed', existsSync(EXE)); ok('starts with Windows', sh(RUN).includes('--startup'), sh(RUN));
   ok('start menu', existsSync(process.env.APPDATA + '\\Microsoft\\Windows\\Start Menu\\Programs\\Daily Todos.lnk'));
-  start(); await zz(6000); shot('1-first-run'); await attach();
+  ps('min'); start(); await zz(6000); shot('1-first-run'); await attach();
   const w = await page('w'), f = await page('f');
   ok('both windows load', !!w && !!f); say(JSON.stringify(wins()));
   await step('sync', async () => {
@@ -40,7 +40,8 @@ try {
   await step('reminder', async () => {
     await f.click('#sw'); await zz(700);
     ok('reminder on in both', await w.getAttribute('#wBell', 'aria-checked') === 'true' && await f.getAttribute('#sw', 'aria-checked') === 'true');
-    await w.evaluate(() => localStorage.setItem('todos.next', '1')); await zz(7000);
+    await f.fill('#from', '00:00'); await f.fill('#to', '00:00'); await zz(500); await w.evaluate(() => localStorage.setItem('todos.next', '1'));
+    for (let i = 0; i < 30 && await w.$eval('#ask', e => e.hidden); i++) await zz(400); await zz(1200);
     ok('only the widget asks', !(await w.$eval('#ask', e => e.hidden)) && await f.$eval('#ask', e => e.hidden)); shot('4-checkin');
     await w.click('#still'); await w.click('#wBell');
     await zz(500); ok('reminder off in both', await f.getAttribute('#sw', 'aria-checked') === 'false');

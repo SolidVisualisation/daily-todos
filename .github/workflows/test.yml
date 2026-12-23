@@ -1,0 +1,19 @@
+name: Windows widget test
+on: { push: { branches: [windows-app-test] } }
+permissions: { contents: write }
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy: { fail-fast: false, matrix: { os: [windows-2025, windows-2022] } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm i --no-save playwright-core@1.55.0
+      - run: node test.mjs
+        shell: cmd
+      - if: always()
+        shell: bash
+        run: |
+          B=results-${{ matrix.os }}
+          cd shots && git init -q -b $B . && git add -A && git -c user.name=ci -c user.email=ci@example.invalid commit -qm results
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" $B:windows-app-$B

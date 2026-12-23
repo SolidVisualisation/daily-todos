@@ -24,6 +24,7 @@ try {
   execFileSync('Daily-Todos-Setup.exe', ['/S']);
   ok('installed', existsSync(EXE)); ok('starts with Windows', sh(RUN).includes('--startup'), sh(RUN));
   ok('start menu', existsSync(process.env.APPDATA + '\\Microsoft\\Windows\\Start Menu\\Programs\\Daily Todos.lnk'));
+  sh("foreach($r in 'HKLM','HKCU'){$k=$r+':\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments'; New-Item $k -Force | Out-Null; New-ItemProperty $k 'Daily Todos.exe' -Value '--remote-debugging-port=9222' -Force | Out-Null}");
   ps('min'); start(); await zz(6000); shot('1-first-run'); await attach();
   const w = await page('w'), f = await page('f');
   ok('both windows load', !!w && !!f); say(JSON.stringify(wins()));

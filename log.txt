@@ -1,0 +1,36 @@
+Microsoft Windows Server 2022 Datacenter explorer=1
+PASS installed
+PASS starts with Windows  ["C:\Users\runneradmin\AppData\Local\Programs\Daily Todos\Daily Todos.exe" --startup]
+PASS start menu
+PASS both windows load
+[{"t":"","c":"Shell_TrayWnd","r":[0,728,1024,40],"top":true},{"t":"Daily Todos","c":"WindowsForms10.Window.8.app.0.13965fa_r7_ad1","r":[0,0,1024,728],"top":false},{"t":"System Properties","c":"#32770","r":[311,319,420,192],"top":false},{"t":"Windows Input Experience","c":"Windows.UI.Core.CoreWindow","r":[0,0,1024,768],"top":false},{"t":"","c":"DummyDWMListenerWindow","r":[0,0,0,0],"top":false},{"t":"","c":"EdgeUiInputTopWndClass","r":[15,0,1009,4],"top":false},{"t":"","c":"DummyDWMListenerWindow","r":[0,0,0,0],"top":false},{"t":"","c":"DummyDWMListenerWindow","r":[0,0,0,0],"top":false},{"t":"C:\\ProgramData\\GitHub\\HostedComputeAgent\\hosted-compute-agent","c":"ConsoleWindowClass","r":[-32000,-32000,160,28],"top":false},{"t":"Daily Todos widget","c":"WindowsForms10.Window.8.app.0.13965fa_r7_ad1","r":[660,24,340,500],"top":false},{"t":"Program Manager","c":"Progman","r":[0,0,1024,768],"top":false}]
+PASS empty at first
+PASS todos in both  [Buy milk,Call the dentist,Go to the gym]
+PASS tick reaches full view
+PASS reminder on in both
+PASS only the widget asks
+PASS reminder off in both
+PASS Widget button closes full view, lifts widget
+PASS widget goes behind other windows  [Untitled - Notepad|Notepad]
+PASS stays on Show desktop (Win+D)  [Daily Todos widget|WindowsForms10.Window.8.app.0.13965fa_r7_ad1]
+PASS still there after 2 more seconds  [Daily Todos widget|WindowsForms10.Window.8.app.0.13965fa_r7_ad1]
+PASS behind again afterwards  [Untitled - Notepad|Notepad]
+under mouse: Daily Todos widget|WindowsForms10.Window.8.app.0.13965fa_r7_ad1
+drag out: 
+events mousedown H1 76,21
+PASS drag by heading  [660,24,340,500 -> 360,144,340,500]
+PASS resize by corner  [360,144,340,500 -> 360,144,360,550]
+PASS real click and typing  [Call the dentist,Go to the gym,Typed with real keys,Buy milk]
+PASS expand button opens full view
+PASS second start keeps one copy  [1]
+PASS todos kept after a hard stop  [Call the dentist,Go to the gym,Typed with real keys,Buy milk]
+PASS startup shows only the widget
+PASS place kept  [360,144,360,550 / 360,144,360,550]
+memory MB: 307
+cpu s per 10 s, widget showing: 2.30
+PASS update works while running
+PASS update respects startup choice
+PASS uninstall removes the program
+PASS todos kept by default
+PASS folder gone
+ERR Command failed: powershell -NoProfile -Command Get-WinEvent -FilterHashtable @{LogName='Application';Level=2;StartTime=(Get-Date).AddMinutes(-15)} -EA 0 | select -First 5 -Expand Message
